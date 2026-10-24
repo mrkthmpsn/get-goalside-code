@@ -97,12 +97,15 @@ def clock_to_ms(clock: str | None) -> int | None:
     """Convert a match clock to milliseconds.
 
     Args:
-        clock: A clock such as ``"96:36.9"``, with minutes past 60, or ``None``.
+        clock: A clock as the CSVs publish it, ``"MM:SS.s"`` with minutes past
+            60 such as ``"96:36.9"``, or as ``match.json`` does, ``"HH:MM:SS"``
+            such as ``"01:26:57"``; or ``None``.
 
     Returns:
         The clock in milliseconds, or ``None`` for ``None``.
     """
     if clock is None:
         return None
-    minutes, seconds = clock.split(":")
-    return round((int(minutes) * 60 + float(seconds)) * 1000)
+    *hours, minutes, seconds = clock.split(":")
+    total_minutes = int(hours[0]) * 60 + int(minutes) if hours else int(minutes)
+    return round((total_minutes * 60 + float(seconds)) * 1000)

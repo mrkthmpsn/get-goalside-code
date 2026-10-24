@@ -8,10 +8,15 @@ The column descriptions come from SkillCorner's CSV specifications, both dated
 - ``skillcorner.phases_of_play``: *Phases of Play CSV Specifications*,
   https://26560301.fs1.hubspotusercontent-eu1.net/hubfs/26560301/Guides/Phases%20of%20Play/20250216%20-%20Phases%20of%20Play%20CSV%20Specifications.pdf
 
-Each table's description also names its specification. This module imports
-only ``pyarrow`` and
-``goalside.schemas``, so a pipeline can write a stated schema version without
-the converters.
+Each table's description also names its specification. SkillCorner publishes
+no specification for ``match.json``, so the descriptions of the four match
+tables (``skillcorner.matches``, ``match_periods``, ``match_players`` and
+``match_player_periods``) are written from its field names and the values in
+the 20 matches of ``opendata/data/matches/``, and their table descriptions say
+so.
+
+This module imports only ``pyarrow`` and ``goalside.schemas``, so a pipeline
+can write a stated schema version without the converters.
 """
 
 import pyarrow as pa
@@ -22,8 +27,12 @@ INT = pa.int32()  # frames, IDs and counts all fit, and match the tracking and p
 FLOAT = pa.float32()  # SkillCorner publishes these values to two decimals
 BOOL = pa.bool_()
 LABEL = pa.dictionary(pa.int32(), pa.string())  # categories with a handful of values
+STRING = pa.string()  # free text such as names, and colours such as "#ff8000"
 EVENT_REF = pa.string()  # event IDs such as "8_871", unique within a match
-CLOCK = pa.duration("ms")  # match clock, published as "MM:SS.s" with minutes past 60
+CLOCK = pa.duration("ms")  # match clock, published as "MM:SS.s" or "HH:MM:SS"
+TIMESTAMP_UTC = pa.timestamp("ms", tz="UTC")  # match.json's date_time, to the second
+TIMESTAMP_UTC_US = pa.timestamp("us", tz="UTC")  # match.json's last_modified, to the microsecond
+DATE = pa.date32()
 
 MATCH_ID = pa.field("match_id", INT)
 MATCH_ID_DESCRIPTION = "SkillCorner match ID, held in the partition directory name."
@@ -442,3 +451,148 @@ PHASES_OF_PLAY = _match_partitioned_schema(
     PHASES_OF_PLAY_COLUMNS,
 )
 register(PHASES_OF_PLAY)
+
+MATCH_JSON_SOURCE = (
+    "SkillCorner publishes no specification for match.json, so the column descriptions are "
+    "written from its field names and the values in the 20 matches of opendata/data/matches/. "
+    "Nested JSON keys are joined with _, so home_team.short_name is home_team_short_name."
+)
+
+
+def _team_columns(side: str) -> list[tuple[str, pa.DataType, str]]:
+    """Build the columns of one team and its kit, for ``side`` ``"home"`` or ``"away"``."""
+    return [
+        (f"{side}_team_id", INT, f"ID of the {side} team, as team_id in dynamic events and match_players."),
+        (f"{side}_team_name", STRING, f"Full name of the {side} team."),
+        (f"{side}_team_short_name", STRING, f"Short name of the {side} team, as team_shortname in dynamic events."),
+        (f"{side}_team_acronym", STRING, f"Three-letter acronym of the {side} team."),
+        (f"{side}_team_kit_id", INT, f"ID of the kit the {side} team wore."),
+        (f"{side}_team_kit_team_id", INT, f"Team the {side} team's kit belongs to."),
+        (f"{side}_team_kit_season_id", INT, f"ID of the season the {side} team's kit is registered to, which can differ from the match's season."),
+        (f"{side}_team_kit_season_start_year", INT, "First year of that kit season."),
+        (f"{side}_team_kit_season_end_year", INT, "Last year of that kit season."),
+        (f"{side}_team_kit_season_name", STRING, "Name of that kit season, such as 2020/2021."),
+        (f"{side}_team_kit_name", LABEL, f"Name of the {side} team's kit, such as Home or Away, as published (case varies)."),
+        (f"{side}_team_kit_jersey_color", STRING, f"Shirt colour of the {side} team's kit, as a hex code."),
+        (f"{side}_team_kit_number_color", STRING, f"Shirt number colour of the {side} team's kit, as a hex code."),
+    ]
+
+
+MATCHES_COLUMNS = [
+    ("home_team_score", INT, "Goals scored by the home team."),
+    ("away_team_score", INT, "Goals scored by the away team."),
+    ("date_time", TIMESTAMP_UTC, "Kick-off date and time, in UTC."),
+    ("stadium_id", INT, "ID of the stadium."),
+    ("stadium_name", STRING, "Name of the stadium."),
+    ("stadium_city", STRING, "City of the stadium."),
+    ("stadium_capacity", INT, "Capacity of the stadium; null where not published."),
+    *_team_columns("home"),
+    *_team_columns("away"),
+    ("home_team_playing_time_minutes_tip", FLOAT, "Minutes of play with the home team in possession."),
+    ("home_team_playing_time_minutes_otip", FLOAT, "Minutes of play with the home team out of possession."),
+    ("away_team_playing_time_minutes_tip", FLOAT, "Minutes of play with the away team in possession."),
+    ("away_team_playing_time_minutes_otip", FLOAT, "Minutes of play with the away team out of possession."),
+    ("competition_edition_id", INT, "ID of the competition edition, a competition in one season."),
+    ("competition_edition_competition_id", INT, "ID of the competition."),
+    ("competition_edition_competition_area", STRING, "Country or area code of the competition, such as AUS."),
+    ("competition_edition_competition_name", STRING, "Name of the competition, such as A-League."),
+    ("competition_edition_competition_gender", LABEL, "Gender of the competition, such as male."),
+    ("competition_edition_competition_age_group", LABEL, "Age group of the competition, such as adult."),
+    ("competition_edition_season_id", INT, "ID of the season."),
+    ("competition_edition_season_start_year", INT, "First year of the season."),
+    ("competition_edition_season_end_year", INT, "Last year of the season."),
+    ("competition_edition_season_name", STRING, "Name of the season, such as 2024/2025."),
+    ("competition_edition_name", STRING, "Name of the competition edition, such as AUS - A-League - 2024/2025."),
+    ("competition_round_id", INT, "ID of the competition round."),
+    ("competition_round_name", STRING, "Name of the round, such as Round 9."),
+    ("competition_round_round_number", INT, "Number of the round."),
+    ("competition_round_potential_overtime", BOOL, "Whether the round's matches can go to extra time."),
+    ("status", LABEL, "Status of the match record, such as closed; 1953632 is published as not_started although it was played."),
+    ("ball_trackable_object", INT, "ID of the ball in the tracking data."),
+    ("pitch_length", INT, "Length of the pitch, in metres."),
+    ("pitch_width", INT, "Width of the pitch, in metres."),
+]
+
+MATCH_PERIODS_COLUMNS = [
+    ("period", INT, "Period of the match: 1 and 2 for the halves, 3 and 4 for extra time."),
+    ("name", LABEL, "Name of the period, such as period_1."),
+    ("start_frame", INT, "Tracking frame at which the period starts."),
+    ("end_frame", INT, "Tracking frame at which the period ends."),
+    ("duration_frames", INT, "end_frame minus start_frame."),
+    ("duration_minutes", FLOAT, "Length of the period, in minutes."),
+    ("home_team_side", LABEL, "Direction the home team attacks in the period, left_to_right or right_to_left, from match.json's home_team_side list."),
+]
+
+MATCH_PLAYERS_COLUMNS = [
+    ("player_role_id", INT, "ID of the player's role in match.json's numbering (0 GK, 17 SUB), which differs from dynamic events' player_position_id."),
+    ("player_role_position_group", LABEL, "Group of the player's role, such as Central Defender or Midfield."),
+    ("player_role_name", LABEL, "Name of the player's role, such as Left Center Back."),
+    ("player_role_acronym", LABEL, "Acronym of the player's role, such as LCB or SUB."),
+    ("start_time", CLOCK, "Match clock when the player came on, 0 for a starter; null for an unused substitute."),
+    ("end_time", CLOCK, "Match clock when the player went off; null for a player on the pitch at the end of the match and for an unused substitute."),
+    ("number", INT, "Shirt number."),
+    ("yellow_card", INT, "Yellow cards received."),
+    ("red_card", INT, "Red cards received."),
+    ("injured", BOOL, "Whether the player is marked as injured."),
+    ("goal", INT, "Goals scored."),
+    ("own_goal", INT, "Own goals scored."),
+    ("playing_time_total_minutes_tip", FLOAT, "Minutes on the pitch with their team in possession; null for an unused substitute."),
+    ("playing_time_total_minutes_otip", FLOAT, "Minutes on the pitch with their team out of possession; null for an unused substitute."),
+    ("playing_time_total_start_frame", INT, "Tracking frame at which the player came on; null for an unused substitute."),
+    ("playing_time_total_end_frame", INT, "Tracking frame at which the player went off; null for an unused substitute."),
+    ("playing_time_total_minutes_played", FLOAT, "Minutes played; null for an unused substitute."),
+    ("playing_time_total_minutes_played_regular_time", FLOAT, "Minutes played in regular time; null for an unused substitute."),
+    ("team_player_id", INT, "ID of the player's membership of the team."),
+    ("team_id", INT, "ID of the player's team."),
+    ("id", INT, "ID of the player, as player_id in tracking, dynamic events and match_player_periods."),
+    ("first_name", STRING, "First name as published, which can end with a space."),
+    ("last_name", STRING, "Last name."),
+    ("short_name", STRING, "Short name, such as B. Warland, as player_name in dynamic events."),
+    ("birthday", DATE, "Date of birth; null where not published."),
+    ("trackable_object", INT, "ID of the player as a tracked object."),
+    ("gender", LABEL, "Gender of the player, such as male."),
+    ("last_modified", TIMESTAMP_UTC_US, "When SkillCorner last modified the player's record, in UTC; null in the 10 files that do not publish it."),
+]
+
+MATCH_PLAYER_PERIODS_COLUMNS = [
+    ("player_id", INT, "ID of the player, as match_players.id."),
+    ("period", INT, "Period of the match, parsed from name (period_2 is 2)."),
+    ("name", LABEL, "Name of the period, such as period_1, as published."),
+    ("minutes_tip", FLOAT, "Minutes on the pitch in the period with their team in possession."),
+    ("minutes_otip", FLOAT, "Minutes on the pitch in the period with their team out of possession."),
+    ("start_frame", INT, "Tracking frame at which the player's time in the period starts."),
+    ("end_frame", INT, "Tracking frame at which the player's time in the period ends."),
+    ("minutes_played", FLOAT, "Minutes played in the period."),
+]
+
+MATCHES = _match_partitioned_schema(
+    "skillcorner.matches",
+    "One row per match: score, kick-off, stadium, teams and kits, competition, round "
+    "and pitch size, from match.json. " + MATCH_JSON_SOURCE,
+    MATCHES_COLUMNS,
+)
+register(MATCHES)
+
+MATCH_PERIODS = _match_partitioned_schema(
+    "skillcorner.match_periods",
+    "One row per period of a match, with its frames and the home team's direction of "
+    "attack, from match.json's match_periods and home_team_side. " + MATCH_JSON_SOURCE,
+    MATCH_PERIODS_COLUMNS,
+)
+register(MATCH_PERIODS)
+
+MATCH_PLAYERS = _match_partitioned_schema(
+    "skillcorner.match_players",
+    "One row per player in a match's squad, unused substitutes included, from "
+    "match.json's players. " + MATCH_JSON_SOURCE,
+    MATCH_PLAYERS_COLUMNS,
+)
+register(MATCH_PLAYERS)
+
+MATCH_PLAYER_PERIODS = _match_partitioned_schema(
+    "skillcorner.match_player_periods",
+    "One row per player per period they played, from match.json's "
+    "players[].playing_time.by_period. " + MATCH_JSON_SOURCE,
+    MATCH_PLAYER_PERIODS_COLUMNS,
+)
+register(MATCH_PLAYER_PERIODS)
