@@ -2,18 +2,19 @@
 
 Contributions to the code are welcome: loaders, schemas and functions on the tables. The [README](README.md) covers what the toolkit is for.
 
-The package is being set up for its first release, 0.1.0, so the commands below will work once `pyproject.toml` is added; the conventions apply from the first line of code.
-
 ## Getting set up
 
-The project requires Python 3.12 or later and uses [uv](https://docs.astral.sh/uv/) for dependencies.
+The project requires Python 3.12 or later and uses [uv](https://docs.astral.sh/uv/) for dependencies and builds.
 
 ```
 uv sync
 uv run pytest
+uv build
 ```
 
-`uv run pytest` downloads the small open-data files the tests use, about 5 MB per match, into the data directory (`GOALSIDE_DATA_DIR`, or a path passed to the loaders). `uv run pytest --run-large` also runs the tests on a match's tracking (about 100 MB) and a full body pose archive (about 600 MB), which are downloaded once and then reused.
+`uv sync` installs the package and the development dependencies into `.venv/`, and `uv build` writes a wheel and a source distribution to `dist/`.
+
+Tests that need open data download it into `goalside-data` in pytest's cache directory (`.pytest_cache/d/goalside-data/`), or into the folder named by `GOALSIDE_TEST_DATA_DIR` if that is set, and reuse it on later runs; `uv run pytest --cache-clear` empties the cache. Every run fetches the small files, about 5 MB per match. `uv run pytest --run-large` also runs the tests marked `large`, which need a match's tracking (about 100 MB) or a full body pose archive (about 600 MB).
 
 No data is committed to this repository. The tests read the providers' files as published, because the table schemas are derived from those files and a test on a synthetic copy would not catch the provider changing them. Synthetic records are used only for cases the real files never show.
 
