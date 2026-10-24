@@ -15,3 +15,10 @@ outputs/
 .env
 .idea/
 .vscode/
+
+# Planning and process documents are kept locally, out of the repo
+.claude/
+CLAUDE.md
+MANAGEMENT.md
+UPCOMING_WORK.md
+work_reviews/
