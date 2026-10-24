@@ -22,9 +22,10 @@ No data is committed to this repository. The tests read the providers' files as 
 
 The tables are the public contract: an analysis built on the toolkit names the `goalside` version and the table schemas it needs, so that anyone loading the same open data can reproduce it, and other pipelines may write Parquet in those schemas without using this package's converters. So:
 
-- **A change to a table's columns, types or meanings is a new schema version.** Add it to the provider's `schemas.py` beside the old one, which stays, point the converter at the new one, and list the change in `CHANGELOG.md`. Never edit a released schema version in place, because data written to it would then fail validation against its own stated version.
+- **A change to a table's columns, types or meanings is a new schema version.** Add it to the provider's `schemas.py` as a `TableSchema` with the next version, beside the old one, which stays, point the converter at the new one, and list the change in `CHANGELOG.md`. Never edit a released schema version in place, because data written to it would then fail validation against its own stated version.
+- **Every column and partition of a `TableSchema` has a description**, which is where its meaning is recorded, so a change of meaning shows up as a changed description in a new version. `TableSchema` raises if one is missing.
 - **Column names and meanings follow the provider.** A provider-native table keeps the provider's names, even where they are awkward; renaming or reinterpreting belongs in a later cross-provider layer, not in the provider's tables.
-- **Every Parquet file carries the provider's credit** in its footer, alongside the schema name and version. SkillCorner requires credit in anything published from its data.
+- **Every Parquet file carries the provider's credit** in its footer, alongside the schema name and version, because converters write through `goalside.io.parquet` (`write_parquet` for a whole table, `ParquetTableWriter` for one row group at a time), which adds those keys and checks the table against its schema first. SkillCorner requires credit in anything published from its data.
 - **Removing or renaming a public function** is a breaking change before 1.0 as well as after; record it in the changelog.
 
 ## Conventions

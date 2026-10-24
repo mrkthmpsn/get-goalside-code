@@ -7,14 +7,19 @@ a table's columns, types or meanings is registered as a new version beside it.
 Each provider's schemas are defined in a module listed in
 ``PROVIDER_SCHEMA_MODULES``, which registers them into ``REGISTRY`` when
 imported. ``REGISTRY`` imports those modules on its first lookup.
+
+``validate`` checks a folder of Parquet files against one registered version.
 """
 
 import importlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from os import PathLike
+from pathlib import Path
 
 import pyarrow as pa
+import pyarrow.parquet as pq
 
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 
@@ -194,3 +199,236 @@ def get_schema(name: str, version: int | None = None) -> TableSchema:
 def newest(name: str) -> TableSchema:
     """Return the newest registered version of ``name`` from ``REGISTRY``."""
     return REGISTRY.get(name)
+
+
+ERROR = "error"
+WARNING = "warning"
+
+
+@dataclass(frozen=True)
+class Problem:
+    """One finding of ``validate``.
+
+    Attributes:
+        file: The file, relative to the validated folder, or ``None`` for the
+            folder as a whole.
+        column: The column or partition concerned, or ``None`` for the file.
+        kind: ``"error"``, which fails validation, or ``"warning"``, which
+            does not.
+        message: What differs from the schema.
+    """
+
+    file: Path | None
+    column: str | None
+    kind: str
+    message: str
+
+    def __str__(self) -> str:
+        where = [self.file.as_posix() if self.file is not None else "(folder)"]
+        if self.column is not None:
+            where.append(self.column)
+        return f"{self.kind}: {': '.join(where)}: {self.message}"
+
+
+@dataclass
+class ValidationReport:
+    """The result of validating a folder against one schema version.
+
+    Attributes:
+        name: The schema name.
+        version: The schema version.
+        folder: The validated folder.
+        files: Every Parquet file checked, relative to ``folder``.
+        writer_versions: The ``goalside.version`` footer key of each file
+            that has one, keyed by file.
+        problems: Every error and warning, in file order.
+    """
+
+    name: str
+    version: int
+    folder: Path
+    files: list[Path] = field(default_factory=list)
+    writer_versions: dict[Path, str] = field(default_factory=dict)
+    problems: list[Problem] = field(default_factory=list)
+
+    @property
+    def errors(self) -> list[Problem]:
+        """The problems that fail validation."""
+        return [p for p in self.problems if p.kind == ERROR]
+
+    @property
+    def warnings(self) -> list[Problem]:
+        """The problems that do not fail validation."""
+        return [p for p in self.problems if p.kind == WARNING]
+
+    @property
+    def ok(self) -> bool:
+        """True when no problem is an error."""
+        return not self.errors
+
+    def __str__(self) -> str:
+        head = (
+            f"{self.name} v{self.version} at {self.folder}: {len(self.files)} files, "
+            f"{len(self.errors)} errors, {len(self.warnings)} warnings"
+        )
+        return "\n".join([head, *(f"  {p}" for p in self.problems)])
+
+
+class SchemaValidationError(ValueError):
+    """Raised by ``validate`` when a folder has errors; ``report`` holds every problem."""
+
+    def __init__(self, report: ValidationReport) -> None:
+        super().__init__(str(report))
+        self.report = report
+
+
+def validate(
+    folder: str | PathLike[str],
+    name: str,
+    version: int,
+    *,
+    raise_on_error: bool = True,
+    registry: SchemaRegistry | None = None,
+) -> ValidationReport:
+    """Check every Parquet file under one table's folder against a schema version.
+
+    Each ``*.parquet`` file under ``folder`` is checked for:
+
+    - **partition directories**: one ``<partition>=<value>`` directory per
+      partition of the schema, in order, each value parsing as the
+      partition's type;
+    - **columns**: the file's columns, read from its footer, in the schema's
+      names, order, types and nullability. A difference only in how a column
+      is encoded is a warning: a dictionary column with another index type,
+      a dictionary column stored as plain values of its value type, or
+      ``large_string`` for ``string``;
+    - **footer keys**: ``goalside.schema`` and ``goalside.schema_version``,
+      where present, naming this schema and version. A missing key is a
+      warning.
+
+    A folder with no Parquet files is an error.
+
+    Args:
+        folder: The table's directory, such as ``<data_dir>/skillcorner/tables/tracking``.
+        name: The schema name.
+        version: The schema version.
+        raise_on_error: Raise when the report has errors, rather than return it.
+        registry: The registry to look the schema up in; ``REGISTRY`` if ``None``.
+
+    Returns:
+        The report, listing every error and warning by file and column.
+
+    Raises:
+        KeyError: If the schema name and version are not registered.
+        SchemaValidationError: If ``raise_on_error`` and any problem is an error.
+    """
+    schema = (registry or REGISTRY).get(name, version)
+    folder = Path(folder)
+    report = ValidationReport(name=name, version=version, folder=folder)
+
+    paths = sorted(folder.rglob("*.parquet")) if folder.is_dir() else []
+    if not paths:
+        report.problems.append(Problem(None, None, ERROR, "no Parquet files found"))
+    for path in paths:
+        relative = path.relative_to(folder)
+        report.files.append(relative)
+        report.problems.extend(_check_partitions(relative, schema))
+        try:
+            columns = pq.read_schema(path)
+        except (OSError, pa.ArrowException) as error:
+            report.problems.append(Problem(relative, None, ERROR, f"not readable: {error}"))
+            continue
+        metadata = columns.metadata or {}
+        report.problems.extend(_check_file_columns(relative, columns, schema))
+        report.problems.extend(_check_footer(relative, metadata, schema))
+        if b"goalside.version" in metadata:
+            report.writer_versions[relative] = metadata[b"goalside.version"].decode()
+
+    if raise_on_error and not report.ok:
+        raise SchemaValidationError(report)
+    return report
+
+
+def _check_partitions(relative: Path, schema: TableSchema) -> list[Problem]:
+    levels = relative.parts[:-1]
+    if len(levels) != len(schema.partitions):
+        expected = "/".join(f"{p.name}=<{p.type}>" for p in schema.partitions) or "none"
+        message = f"directory levels {list(levels)}, expected {expected}"
+        return [Problem(relative, None, ERROR, message)]
+    problems = []
+    for level, partition in zip(levels, schema.partitions):
+        key, sep, value = level.partition("=")
+        if not sep or key != partition.name:
+            message = f"directory {level!r} is not {partition.name}=<value>"
+            problems.append(Problem(relative, partition.name, ERROR, message))
+        elif not _parses_as(value, partition.type):
+            message = f"value {value!r} is not {partition.type}"
+            problems.append(Problem(relative, partition.name, ERROR, message))
+    return problems
+
+
+def _parses_as(value: str, type_: pa.DataType) -> bool:
+    if pa.types.is_string(type_):
+        return value != ""
+    try:
+        pa.scalar(int(value), type_)
+    except (ValueError, OverflowError, pa.ArrowException):
+        return False
+    return True
+
+
+def _check_file_columns(
+    relative: Path, columns: pa.Schema, schema: TableSchema
+) -> list[Problem]:
+    got_names, want_names = columns.names, schema.columns.names
+    problems = [Problem(relative, n, ERROR, "missing") for n in want_names if n not in got_names]
+    problems += [
+        Problem(relative, n, ERROR, "not in the schema") for n in got_names if n not in want_names
+    ]
+
+    common_got = [n for n in got_names if n in want_names]
+    common_want = [n for n in want_names if n in got_names]
+    for got_name, want_name in zip(common_got, common_want):
+        if got_name != want_name:
+            message = f"out of order: columns are {got_names}, expected {want_names}"
+            problems.append(Problem(relative, got_name, ERROR, message))
+            break
+
+    for column in common_want:
+        got, want = columns.field(column), schema.columns.field(column)
+        if got.type != want.type:
+            if _value_type(got.type) == _value_type(want.type):
+                message = f"encoded as {got.type}, schema has {want.type}"
+                problems.append(Problem(relative, column, WARNING, message))
+            else:
+                message = f"type {got.type}, expected {want.type}"
+                problems.append(Problem(relative, column, ERROR, message))
+        if got.nullable != want.nullable:
+            expected = "nullable" if want.nullable else "not nullable"
+            problems.append(Problem(relative, column, ERROR, f"expected {expected}"))
+    return problems
+
+
+def _value_type(type_: pa.DataType) -> pa.DataType:
+    if pa.types.is_dictionary(type_):
+        type_ = type_.value_type
+    if pa.types.is_large_string(type_):
+        type_ = pa.string()
+    return type_
+
+
+def _check_footer(
+    relative: Path, metadata: Mapping[bytes, bytes], schema: TableSchema
+) -> list[Problem]:
+    problems = []
+    for key, expected in (
+        ("goalside.schema", schema.name),
+        ("goalside.schema_version", str(schema.version)),
+    ):
+        value = metadata.get(key.encode())
+        if value is None:
+            problems.append(Problem(relative, None, WARNING, f"no {key} footer key"))
+        elif value.decode() != expected:
+            message = f"footer {key} is {value.decode()!r}, expected {expected!r}"
+            problems.append(Problem(relative, None, ERROR, message))
+    return problems

@@ -4,7 +4,7 @@
 
 ## Status
 
-The package is pre-release (`0.1.0.dev0`) and is not on PyPI yet. The first release, 0.1.0, will include the SkillCorner loaders, table schemas and frame functions; until then, the package has its data-directory function and test setup only, and the API may change.
+The package is pre-release (`0.1.0.dev0`) and is not on PyPI yet. The first release, 0.1.0, will include the SkillCorner loaders, table schemas and frame functions; until then, the package has its data-directory function, the table schema registry with `goalside.schemas.validate()`, and the Parquet writer the loaders will use, and the API may change.
 
 ## Installing
 
