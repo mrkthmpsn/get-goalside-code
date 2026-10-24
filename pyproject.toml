@@ -7,7 +7,9 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Mark Thompson" }]
-dependencies = []
+dependencies = [
+    "pyarrow>=26.0.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]

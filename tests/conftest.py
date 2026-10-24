@@ -1,4 +1,5 @@
-"""The ``--run-large`` option and the directory test downloads are cached in.
+"""The ``--run-large`` option, the directory test downloads are cached in, and a
+synthetic table schema with a table in its columns.
 
 Tests marked ``large`` need a large download, such as a match's tracking
 (about 100 MB) or a full body pose archive (about 600 MB), and are skipped
@@ -8,11 +9,16 @@ unless pytest runs with ``--run-large``.
 import os
 from pathlib import Path
 
+import pyarrow as pa
 import pytest
+
+from goalside.schemas import TableSchema
 
 pytest_plugins = ["pytester"]
 
 TEST_DATA_DIR_ENV = "GOALSIDE_TEST_DATA_DIR"
+
+JOINT_TYPE = pa.dictionary(pa.int32(), pa.string())
 
 
 def pytest_addoption(parser):
@@ -48,3 +54,45 @@ def test_data_dir(pytestconfig) -> Path:
         path.mkdir(parents=True, exist_ok=True)
         return path
     return pytestconfig.cache.mkdir("goalside-data")
+
+
+@pytest.fixture
+def make_schema():
+    """A factory for ``test.joints`` v1, partitioned by ``match_id`` and ``period``.
+
+    Keyword arguments replace the ``TableSchema`` fields.
+    """
+
+    def make(**overrides) -> TableSchema:
+        fields = {
+            "name": "test.joints",
+            "version": 1,
+            "columns": pa.schema(
+                [("frame", pa.int32()), ("joint", JOINT_TYPE), ("x", pa.float32())]
+            ),
+            "partitions": (pa.field("match_id", pa.int32()), pa.field("period", pa.int32())),
+            "description": "One row per joint per frame.",
+            "column_descriptions": {
+                "frame": "Frame number.",
+                "joint": "Joint name.",
+                "x": "Position along the long side of the pitch, in metres.",
+                "match_id": "Match ID.",
+                "period": "Period of play.",
+            },
+        }
+        fields.update(overrides)
+        return TableSchema(**fields)
+
+    return make
+
+
+@pytest.fixture
+def joints_table() -> pa.Table:
+    """Three rows in ``test.joints`` v1's columns, over frames 1 to 3."""
+    return pa.table(
+        {
+            "frame": pa.array([1, 2, 3], pa.int32()),
+            "joint": pa.array(["neck", "neck", "nose"]).dictionary_encode().cast(JOINT_TYPE),
+            "x": pa.array([0.5, 1.0, 1.5], pa.float32()),
+        }
+    )
