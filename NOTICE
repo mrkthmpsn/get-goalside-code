@@ -1,0 +1,12 @@
+goalside
+Copyright (c) 2026 Mark Thompson
+
+The MIT licence in LICENSE covers the software in this repository: the
+package in src/ and the tests in tests/.
+
+The providers' data is not in this repository and is not covered by that
+licence. The loaders download it from each provider's own published source,
+under that provider's terms.
+
+SkillCorner's open data belongs to SkillCorner, and SkillCorner must be
+credited in anything published from it.
