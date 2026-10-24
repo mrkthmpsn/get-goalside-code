@@ -6,4 +6,8 @@ metadata, whose single source is the ``version`` field in ``pyproject.toml``.
 
 import importlib.metadata
 
+from goalside.paths import data_dir
+
+__all__ = ["data_dir"]
+
 __version__ = importlib.metadata.version("goalside")
