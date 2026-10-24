@@ -24,7 +24,19 @@ PART_FILE = "part-0.parquet"
 def footer_metadata(
     schema: TableSchema, *, source: str, match_id: int, credit: str
 ) -> dict[str, str]:
-    """The six footer keys for a file of ``schema``'s table."""
+    """Build the six footer keys for one file of a table.
+
+    Args:
+        schema: The table's schema, which gives ``goalside.schema`` and
+            ``goalside.schema_version``.
+        source: The source file name.
+        match_id: The match the file holds.
+        credit: The data credit the provider requires.
+
+    Returns:
+        Dict of footer key to string value, with ``goalside.version`` set to
+        the installed package's version.
+    """
     return {
         "goalside.schema": schema.name,
         "goalside.schema_version": str(schema.version),
@@ -45,10 +57,22 @@ def write_parquet(
     credit: str,
     compression: str = "zstd",
 ) -> Path:
-    """Write ``table`` to ``path`` as one Parquet file with the footer keys.
+    """Write a whole table to one Parquet file, with the footer keys.
 
     Any schema metadata on ``table`` is replaced by the footer keys. Parent
     directories are created, and an existing file at ``path`` is replaced.
+
+    Args:
+        table: The table to write, in ``schema.columns``.
+        path: The file to write, usually from ``partition_path``.
+        schema: The table's schema.
+        source: The source file name, for the footer.
+        match_id: The match ID, for the footer.
+        credit: The data credit, for the footer.
+        compression: Parquet compression codec, such as ``"zstd"``.
+
+    Returns:
+        ``path`` as a ``Path``.
 
     Raises:
         ValueError: If ``table``'s columns differ from ``schema.columns`` in
@@ -58,7 +82,8 @@ def write_parquet(
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     metadata = footer_metadata(schema, source=source, match_id=match_id, credit=credit)
-    pq.write_table(table.replace_schema_metadata(metadata), path, compression=compression)
+    table_with_footer = table.replace_schema_metadata(metadata)
+    pq.write_table(table_with_footer, path, compression=compression)
     return path
 
 
@@ -91,14 +116,16 @@ class ParquetTableWriter:
     ) -> None:
         self.path = Path(path)
         self.schema = schema
-        self._arrow_schema = schema.columns.with_metadata(
-            footer_metadata(schema, source=source, match_id=match_id, credit=credit)
-        )
+        metadata = footer_metadata(schema, source=source, match_id=match_id, credit=credit)
+        self._arrow_schema = schema.columns.with_metadata(metadata)
         self._compression = compression
         self._writer: pq.ParquetWriter | None = None
 
     def write(self, table: pa.Table) -> None:
-        """Append ``table`` as one row group.
+        """Append a table to the file as one row group.
+
+        Args:
+            table: The rows to append, in the schema's columns.
 
         Raises:
             ValueError: If ``table``'s columns differ from the schema's in name,
@@ -110,7 +137,8 @@ class ParquetTableWriter:
             self._writer = pq.ParquetWriter(
                 self.path, self._arrow_schema, compression=self._compression
             )
-        self._writer.write_table(table.replace_schema_metadata(self._arrow_schema.metadata))
+        table_with_footer = table.replace_schema_metadata(self._arrow_schema.metadata)
+        self._writer.write_table(table_with_footer)
 
     def close(self) -> None:
         """Close the file, if one was opened."""
@@ -131,7 +159,11 @@ class ParquetTableWriter:
 
 
 def check_columns(columns: pa.Schema, schema: TableSchema) -> None:
-    """Raise if ``columns`` differ from ``schema.columns``, ignoring metadata.
+    """Check a table's columns against a schema's, ignoring metadata.
+
+    Args:
+        columns: The table's Arrow schema.
+        schema: The table schema it should match.
 
     Raises:
         ValueError: Naming the column lists when names or order differ, or
@@ -143,18 +175,18 @@ def check_columns(columns: pa.Schema, schema: TableSchema) -> None:
             f"{schema.name} v{schema.version}: columns are {columns.names}, "
             f"expected {expected.names}"
         )
-    for got, want in zip(columns, expected):
-        if got.type != want.type or got.nullable != want.nullable:
+    for column, expected_column in zip(columns, expected):
+        if column.type != expected_column.type or column.nullable != expected_column.nullable:
             raise ValueError(
-                f"{schema.name} v{schema.version}: column {got.name!r} is "
-                f"{_describe(got)}, expected {_describe(want)}"
+                f"{schema.name} v{schema.version}: column {column.name!r} is "
+                f"{_describe(column)}, expected {_describe(expected_column)}"
             )
 
 
 def partition_path(
     tables_root: str | PathLike[str], schema: TableSchema, **values: int | str
 ) -> Path:
-    """Return the path of one partition's file of ``schema``'s table.
+    """Build the path of one partition's file of a table.
 
     The path is ``<tables_root>/<table>/<partition>=<value>/.../part-0.parquet``,
     with one directory per partition in ``schema.partitions`` order.
@@ -165,12 +197,15 @@ def partition_path(
         **values: One value per partition, keyed by partition name: an ``int``
             for an integer partition, a ``str`` for a string one.
 
+    Returns:
+        The ``part-0.parquet`` path inside the partition's directory.
+
     Raises:
         ValueError: If a partition has no value, a value names no partition,
             or a value has the wrong type.
     """
-    names = [p.name for p in schema.partitions]
-    missing = [n for n in names if n not in values]
+    names = [partition.name for partition in schema.partitions]
+    missing = [name for name in names if name not in values]
     unexpected = sorted(set(values) - set(names))
     if missing or unexpected:
         raise ValueError(
@@ -193,34 +228,37 @@ def partition_path(
 
 
 def row_groups(path: str | PathLike[str], column: str = "frame") -> list[dict]:
-    """Describe each row group of a Parquet file from its footer alone.
+    """Get each row group's size and range of one column from a Parquet file's footer.
 
     Args:
-        path: Parquet file.
-        column: Column whose min/max statistics to report.
+        path: The Parquet file.
+        column: The column whose min and max statistics are reported.
 
     Returns:
-        One dict per row group: ``rows``, ``min`` and ``max`` of ``column``, and
-        ``compressed_bytes`` across all its column chunks.
+        List of one dict per row group, with ``rows``, the ``min`` and ``max``
+        of ``column``, and ``compressed_bytes`` across all its column chunks.
     """
     metadata = pq.ParquetFile(path).metadata
-    index = metadata.schema.to_arrow_schema().get_field_index(column)
+    arrow_schema = metadata.schema.to_arrow_schema()
+    column_index = arrow_schema.get_field_index(column)
     groups = []
     for i in range(metadata.num_row_groups):
         group = metadata.row_group(i)
-        stats = group.column(index).statistics
+        statistics = group.column(column_index).statistics
+        compressed_bytes = sum(
+            group.column(j).total_compressed_size for j in range(group.num_columns)
+        )
         groups.append(
             {
                 "rows": group.num_rows,
-                "min": stats.min if stats is not None else None,
-                "max": stats.max if stats is not None else None,
-                "compressed_bytes": sum(
-                    group.column(j).total_compressed_size for j in range(group.num_columns)
-                ),
+                "min": statistics.min if statistics is not None else None,
+                "max": statistics.max if statistics is not None else None,
+                "compressed_bytes": compressed_bytes,
             }
         )
     return groups
 
 
-def _describe(field: pa.Field) -> str:
-    return f"{field.type}" + ("" if field.nullable else ", not null")
+def _describe(column: pa.Field) -> str:
+    """A column's type, with ", not null" added for a non-nullable column."""
+    return f"{column.type}" + ("" if column.nullable else ", not null")

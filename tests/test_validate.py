@@ -48,7 +48,12 @@ V1_FOOTER = {"goalside.schema": "test.joints", "goalside.schema_version": "1"}
 
 
 def problems(report):
-    return [(p.kind, p.file.as_posix() if p.file else None, p.column) for p in report.problems]
+    """List each problem in ``report`` as (kind, file as a POSIX string or None, column)."""
+    found = []
+    for problem in report.problems:
+        file = problem.file.as_posix() if problem.file else None
+        found.append((problem.kind, file, problem.column))
+    return found
 
 
 def test_written_table_validates(registry, joints_table, table_dir, tmp_path):
@@ -56,7 +61,7 @@ def test_written_table_validates(registry, joints_table, table_dir, tmp_path):
     write_v1(registry, joints_table, tmp_path, period=2)
     report = validate(table_dir, "test.joints", 1, registry=registry)
     assert report.ok and report.problems == []
-    assert [f.as_posix() for f in report.files] == [
+    assert [file.as_posix() for file in report.files] == [
         "match_id=1925299/period=1/part-0.parquet",
         "match_id=1925299/period=2/part-0.parquet",
     ]
@@ -74,20 +79,22 @@ def test_v1_file_fails_against_v2(registry, joints_table, table_dir, tmp_path):
 @pytest.mark.parametrize(
     "change, column, message",
     [
-        (lambda t: t.drop_columns("x"), "x", "missing"),
+        (lambda table: table.drop_columns("x"), "x", "missing"),
         (
-            lambda t: t.append_column("z", pa.array([0.0] * 3, pa.float32())),
+            lambda table: table.append_column("z", pa.array([0.0] * 3, pa.float32())),
             "z",
             "not in the schema",
         ),
-        (lambda t: t.select(["joint", "frame", "x"]), "joint", "out of order"),
+        (lambda table: table.select(["joint", "frame", "x"]), "joint", "out of order"),
         (
-            lambda t: t.set_column(2, "x", t["x"].cast(pa.float64())),
+            lambda table: table.set_column(2, "x", table["x"].cast(pa.float64())),
             "x",
             "type double, expected float",
         ),
         (
-            lambda t: t.cast(t.schema.set(0, pa.field("frame", pa.int32(), nullable=False))),
+            lambda table: table.cast(
+                table.schema.set(0, pa.field("frame", pa.int32(), nullable=False))
+            ),
             "frame",
             "expected nullable",
         ),
@@ -135,7 +142,7 @@ def test_partition_errors(registry, joints_table, table_dir, levels, column, mes
     path = table_dir.joinpath(*levels, "part-0.parquet")
     write_raw(joints_table, path, V1_FOOTER)
     report = validate(table_dir, "test.joints", 1, registry=registry, raise_on_error=False)
-    assert [(p.kind, p.column) for p in report.problems] == [("error", column)]
+    assert [(problem.kind, problem.column) for problem in report.problems] == [("error", column)]
     assert message in report.problems[0].message
 
 
@@ -143,7 +150,7 @@ def test_missing_footer_keys_are_warnings(registry, joints_table, table_dir):
     write_raw(joints_table, table_dir / "match_id=1" / "period=1" / "part-0.parquet")
     report = validate(table_dir, "test.joints", 1, registry=registry)
     assert report.ok
-    assert [p.message for p in report.warnings] == [
+    assert [problem.message for problem in report.warnings] == [
         "no goalside.schema footer key",
         "no goalside.schema_version footer key",
     ]
@@ -156,7 +163,7 @@ def test_other_dictionary_index_type_is_a_warning(registry, joints_table, table_
     write_raw(table, table_dir / "match_id=1" / "period=1" / "part-0.parquet", V1_FOOTER)
     report = validate(table_dir, "test.joints", 1, registry=registry)
     assert report.ok
-    assert [(p.kind, p.column) for p in report.problems] == [("warning", "joint")]
+    assert [(problem.kind, problem.column) for problem in report.problems] == [("warning", "joint")]
     assert "encoded as dictionary<values=string, indices=uint32" in report.problems[0].message
 
 
@@ -166,7 +173,7 @@ def test_dictionary_stored_as_plain_strings_is_a_warning(registry, joints_table,
     write_raw(joints_table, path, V1_FOOTER, store_schema=False)
     report = validate(table_dir, "test.joints", 1, registry=registry)
     assert report.ok
-    assert [(p.kind, p.column) for p in report.problems] == [
+    assert [(problem.kind, problem.column) for problem in report.problems] == [
         ("warning", "joint"),
         ("warning", None),
         ("warning", None),
@@ -187,7 +194,7 @@ def test_unreadable_file_is_an_error(registry, table_dir):
     path.parent.mkdir(parents=True)
     path.write_bytes(b"not parquet")
     report = validate(table_dir, "test.joints", 1, registry=registry, raise_on_error=False)
-    assert [(p.kind, p.column) for p in report.problems] == [("error", None)]
+    assert [(problem.kind, problem.column) for problem in report.problems] == [("error", None)]
     assert report.problems[0].message.startswith("not readable")
 
 

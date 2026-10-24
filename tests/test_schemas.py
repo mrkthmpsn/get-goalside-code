@@ -33,7 +33,7 @@ def test_construction_errors(make_schema, overrides, message):
 
 def test_every_column_and_partition_needs_a_description(make_schema):
     descriptions = make_schema().column_descriptions
-    without_period = {k: v for k, v in descriptions.items() if k != "period"}
+    without_period = {name: text for name, text in descriptions.items() if name != "period"}
     with pytest.raises(ValueError, match=r"without a description \['period'\]"):
         make_schema(column_descriptions=without_period)
     with pytest.raises(ValueError, match=r"of no column \['y'\]"):
@@ -77,7 +77,7 @@ def test_duplicate_registration_raises(make_schema):
 
 def test_get_returns_given_or_newest_version(make_schema):
     registry = SchemaRegistry()
-    v1, v3, v2 = (registry.register(make_schema(version=v)) for v in (1, 3, 2))
+    v1, v3, v2 = (registry.register(make_schema(version=version)) for version in (1, 3, 2))
     assert registry.get("test.joints", 1) is v1
     assert registry.get("test.joints", 2) is v2
     assert registry.get("test.joints") is v3

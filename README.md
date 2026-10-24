@@ -18,7 +18,7 @@ uv sync
 
 ## The data directory
 
-No data is stored in this repository; the loaders download each provider's files into a data directory and write the converted tables beside them. `goalside.data_dir()` returns that directory, which is, in order of precedence:
+The loaders download each provider's files into a data directory and write the converted tables beside them, and the repository holds code only. `goalside.data_dir()` returns that directory, which is, in order of precedence:
 
 1. a path passed to it, as `goalside.data_dir("path/to/data")`;
 2. the `GOALSIDE_DATA_DIR` environment variable, if set and not empty;
@@ -28,11 +28,11 @@ Because of the last step, running from two different working directories downloa
 
 ## Crediting the data
 
-SkillCorner's open data belongs to SkillCorner, and SkillCorner must be credited in anything published from it, such as a chart, a paper or a post. The data is not covered by this repository's licence.
+SkillCorner's open data belongs to SkillCorner, and SkillCorner must be credited in anything published from it, such as a chart, a paper or a post. This repository's licence covers its code only.
 
 ## Licence
 
-The code is released under the MIT licence; see [LICENSE](LICENSE). [NOTICE](NOTICE) says what the licence covers and what it does not.
+The code is released under the MIT licence; see [LICENSE](LICENSE). [NOTICE](NOTICE) says what the licence covers.
 
 ## Contributing
 

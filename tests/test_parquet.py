@@ -21,7 +21,7 @@ EXPECTED_FOOTER = {
 
 def footer(path) -> dict[bytes, bytes]:
     metadata = pq.read_schema(path).metadata
-    return {k: v for k, v in metadata.items() if k != b"ARROW:schema"}
+    return {key: value for key, value in metadata.items() if key != b"ARROW:schema"}
 
 
 def test_write_parquet_writes_footer_keys(make_schema, joints_table, tmp_path):
@@ -38,8 +38,12 @@ def test_streaming_writer_writes_footer_keys_and_one_row_group_per_write(
         writer.write(joints_table.slice(0, 2))
         writer.write(joints_table.slice(2))
     assert footer(path) == EXPECTED_FOOTER
-    assert [(g["rows"], g["min"], g["max"]) for g in row_groups(path)] == [(2, 1, 2), (1, 3, 3)]
-    assert all(g["compressed_bytes"] > 0 for g in row_groups(path))
+    groups = row_groups(path)
+    assert [(group["rows"], group["min"], group["max"]) for group in groups] == [
+        (2, 1, 2),
+        (1, 3, 3),
+    ]
+    assert all(group["compressed_bytes"] > 0 for group in groups)
 
 
 def test_streaming_writer_that_writes_nothing_leaves_no_file(make_schema, tmp_path):
@@ -57,11 +61,19 @@ def test_existing_table_metadata_replaced(make_schema, joints_table, tmp_path):
 @pytest.mark.parametrize(
     "change, message",
     [
-        (lambda t: t.drop_columns("x"), "columns are ['frame', 'joint'], expected"),
-        (lambda t: t.select(["joint", "frame", "x"]), "columns are ['joint', 'frame', 'x']"),
-        (lambda t: t.set_column(0, "frame", t["frame"].cast(pa.int64())), "'frame' is int64"),
+        (lambda table: table.drop_columns("x"), "columns are ['frame', 'joint'], expected"),
         (
-            lambda t: t.cast(t.schema.set(2, pa.field("x", pa.float32(), nullable=False))),
+            lambda table: table.select(["joint", "frame", "x"]),
+            "columns are ['joint', 'frame', 'x']",
+        ),
+        (
+            lambda table: table.set_column(0, "frame", table["frame"].cast(pa.int64())),
+            "'frame' is int64",
+        ),
+        (
+            lambda table: table.cast(
+                table.schema.set(2, pa.field("x", pa.float32(), nullable=False))
+            ),
             "'x' is float, not null, expected float",
         ),
     ],
@@ -74,8 +86,8 @@ def test_mismatched_table_raises_and_writes_nothing(
         write_parquet(table, tmp_path / "a" / "b.parquet", make_schema(), **FOOTER)
     assert message in str(error.value)
     with pytest.raises(ValueError):
-        with ParquetTableWriter(tmp_path / "a" / "c.parquet", make_schema(), **FOOTER) as w:
-            w.write(table)
+        with ParquetTableWriter(tmp_path / "a" / "c.parquet", make_schema(), **FOOTER) as writer:
+            writer.write(table)
     assert not (tmp_path / "a").exists()
 
 
@@ -86,17 +98,23 @@ def test_partition_path_orders_levels_by_schema(make_schema, tmp_path):
 
 def test_partition_path_for_one_and_no_partitions(make_schema, tmp_path):
     descriptions = make_schema().column_descriptions
-    one = make_schema(
+    file_columns = ("frame", "joint", "x")
+    by_match = make_schema(
         partitions=(pa.field("match_id", pa.int32()),),
-        column_descriptions={k: v for k, v in descriptions.items() if k != "period"},
+        column_descriptions={
+            name: text for name, text in descriptions.items() if name != "period"
+        },
     )
-    none = make_schema(
+    unpartitioned = make_schema(
         partitions=(),
-        column_descriptions={k: v for k, v in descriptions.items() if k in ("frame", "joint", "x")},
+        column_descriptions={
+            name: text for name, text in descriptions.items() if name in file_columns
+        },
     )
     table_dir = tmp_path / "joints"
-    assert partition_path(tmp_path, one, match_id=7) == table_dir / "match_id=7" / "part-0.parquet"
-    assert partition_path(tmp_path, none) == table_dir / "part-0.parquet"
+    by_match_path = partition_path(tmp_path, by_match, match_id=7)
+    assert by_match_path == table_dir / "match_id=7" / "part-0.parquet"
+    assert partition_path(tmp_path, unpartitioned) == table_dir / "part-0.parquet"
 
 
 @pytest.mark.parametrize(

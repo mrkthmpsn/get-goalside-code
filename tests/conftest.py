@@ -89,10 +89,8 @@ def make_schema():
 @pytest.fixture
 def joints_table() -> pa.Table:
     """Three rows in ``test.joints`` v1's columns, over frames 1 to 3."""
-    return pa.table(
-        {
-            "frame": pa.array([1, 2, 3], pa.int32()),
-            "joint": pa.array(["neck", "neck", "nose"]).dictionary_encode().cast(JOINT_TYPE),
-            "x": pa.array([0.5, 1.0, 1.5], pa.float32()),
-        }
-    )
+    frames = pa.array([1, 2, 3], pa.int32())
+    joint_names = pa.array(["neck", "neck", "nose"])
+    joints = joint_names.dictionary_encode().cast(JOINT_TYPE)
+    x = pa.array([0.5, 1.0, 1.5], pa.float32())
+    return pa.table({"frame": frames, "joint": joints, "x": x})

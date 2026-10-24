@@ -7,7 +7,7 @@ DATA_DIR_ENV = "GOALSIDE_DATA_DIR"
 
 
 def data_dir(path: str | os.PathLike[str] | None = None) -> Path:
-    """Return the data directory as an absolute path.
+    """Get the data directory as an absolute path.
 
     The directory is, in order of precedence:
 
@@ -17,7 +17,7 @@ def data_dir(path: str | os.PathLike[str] | None = None) -> Path:
 
     The environment variable and the working directory are read on each call,
     and a relative path resolves against the working directory at that time.
-    The directory is not created.
+    The path is returned whether or not the directory exists.
 
     Each provider has its own folder under the data directory, holding
     ``source/`` for files as downloaded and ``tables/`` for the converted
