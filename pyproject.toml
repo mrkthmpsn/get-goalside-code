@@ -8,6 +8,7 @@ license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Mark Thompson" }]
 dependencies = [
+    "orjson>=3.13.0",
     "polars>=2.0.0",
     "pyarrow>=26.0.0",
     "tzdata>=2026.5 ; sys_platform == 'win32'",

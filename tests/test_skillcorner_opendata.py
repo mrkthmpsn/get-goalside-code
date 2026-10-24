@@ -4,6 +4,7 @@ import pytest
 
 from goalside.skillcorner import _opendata
 from goalside.skillcorner._opendata import download_match_file, source_dir, tables_dir
+from goalside.skillcorner.constants import OPENDATA_MEDIA_URL, OPENDATA_RAW_URL
 
 LFS_POINTER = (
     b"version https://git-lfs.github.com/spec/v1\n"
@@ -37,7 +38,13 @@ def test_match_file_is_fetched_from_the_opendata_path(tmp_path, monkeypatch):
     monkeypatch.setattr(_opendata, "fetch", fake_fetch)
     path = download_match_file(1925299, "dynamic_events.csv", tmp_path)
     assert path.read_bytes() == b"event_id\n"
-    assert requested[0].endswith("/data/matches/1925299/1925299_dynamic_events.csv")
+    expected_url = f"{OPENDATA_RAW_URL}/data/matches/1925299/1925299_dynamic_events.csv"
+    assert requested == [expected_url]
+
+    download_match_file(
+        1925299, "tracking_extrapolated.jsonl", tmp_path, base_url=OPENDATA_MEDIA_URL
+    )
+    assert requested[1].startswith(OPENDATA_MEDIA_URL)
 
 
 def test_lfs_pointer_download_raises_and_is_removed(tmp_path, monkeypatch):

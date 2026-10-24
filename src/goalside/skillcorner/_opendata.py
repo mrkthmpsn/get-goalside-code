@@ -54,7 +54,11 @@ def match_file_path(
 
 
 def download_match_file(
-    match_id: int, name: str, data_dir: str | PathLike[str] | None = None
+    match_id: int,
+    name: str,
+    data_dir: str | PathLike[str] | None = None,
+    *,
+    base_url: str = OPENDATA_RAW_URL,
 ) -> Path:
     """Download a match file from ``data/matches/`` of SkillCorner's ``opendata`` repository.
 
@@ -66,17 +70,21 @@ def download_match_file(
         match_id: SkillCorner match ID.
         name: The file name after the match ID, such as ``"dynamic_events.csv"``.
         data_dir: The data directory, resolved by ``goalside.data_dir``.
+        base_url: The host and repository path to download from:
+            ``OPENDATA_RAW_URL`` for files in the repository, and
+            ``OPENDATA_MEDIA_URL`` for files stored in Git LFS, such as tracking.
 
     Returns:
         The path from ``match_file_path``.
 
     Raises:
-        ValueError: If GitHub returns a Git LFS pointer, which needs fetching
-            from its media host. The pointer file is removed.
+        ValueError: If a Git LFS pointer arrives, which happens when a file
+            stored in Git LFS is requested from ``OPENDATA_RAW_URL``. The
+            pointer file is removed.
     """
     path = match_file_path(match_id, name, data_dir)
     if not path.exists():
-        url = f"{OPENDATA_RAW_URL}/data/matches/{match_id}/{path.name}"
+        url = f"{base_url}/data/matches/{match_id}/{path.name}"
         fetch(url, path)
     if is_lfs_pointer(path):
         path.unlink()
