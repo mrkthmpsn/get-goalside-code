@@ -47,6 +47,27 @@ Entries are grouped by the release they were fixed in, under the same version he
 - **Problem:** the `CodedEnum` classes for categorical columns (`EventType`, `EndType`, `PhaseType` and the others), their column maps and the function that checks them were named with a term the reviewer found unclear for enums of SkillCorner's categorical columns.
 - **Fix:** they are in `goalside.skillcorner.event_types`, with `DYNAMIC_EVENTS_TYPE_COLUMNS`, `PHASES_OF_PLAY_TYPE_COLUMNS` and `check_event_types`. The commits were rewritten so that no commit uses the earlier names.
 
+### UTC timestamps could not be read back on Windows (2026-10-24)
+
+- **Found:** reading the converted `skillcorner.matches` table into Python values, before the match tables were committed.
+- **Problem:** turning a UTC `date_time` or `last_modified` value into a Python `datetime` raised `ZoneInfoNotFoundError` on Windows.
+- **Cause:** Python's `zoneinfo` reads time zones from the operating system, and Windows has no time zone database, so it needs the `tzdata` package.
+- **Fix:** `tzdata` is a dependency on Windows, in "Add SkillCorner match info tables".
+
+### A match_players description misstated when end_time is null (2026-10-24)
+
+- **Found:** checking the converted values of all 20 matches before the match tables were committed.
+- **Problem:** `end_time` was described as null only for unused substitutes, and it is also null for the 440 of 623 players in the 20 matches who were on the pitch at the end.
+- **Cause:** the description assumed that `end_time` is set for every player who played, without checking the values.
+- **Fix:** the description names both cases, in "Add SkillCorner match info tables".
+
+### A docstring line broken by a history rewrite (2026-10-24)
+
+- **Found:** editing `src/goalside/skillcorner/schemas.py`'s module docstring.
+- **Problem:** the scripted rewrite that added the specification links split one sentence across lines at the wrong place (a line ending "This module imports", the next holding only "only ``pyarrow`` and").
+- **Cause:** the rewrite replaced the start of a wrapped sentence without rewrapping its end, and no style check ran on the rewritten commits.
+- **Fix:** the docstring is rewrapped in "Add SkillCorner match info tables".
+
 ### SkillCorner: 29 dynamic events columns absent from the specification (2026-10-24)
 
 - **Found:** writing column descriptions from SkillCorner's *Dynamic Events CSV Specifications* (2025-02-16).
@@ -58,3 +79,15 @@ Entries are grouped by the release they were fixed in, under the same version he
 - **Found:** listing `data/matches/` in SkillCorner's `opendata` repository.
 - **Problem:** the README says the repository holds 10 matches, and `data/matches/` holds 20.
 - **Fix:** the tests and documentation here use the 20 in `data/matches/`. Open in SkillCorner's repository.
+
+### SkillCorner: match 1953632's match.json disagrees with its dynamic events (2026-10-24)
+
+- **Found:** checking every dynamic events `player_id` against `match.json`'s lineup, in all 20 matches.
+- **Problem:** M. Ghossaini (Melbourne City, number 50, on from 01:26:57) is `id` 972981 in `match.json` and `player_id` 973077 in all 35 of his dynamic events, and the file's `status` is `not_started` although the match was played. The other 19 matches' event players are all in their lineups.
+- **Fix:** the tests allow exactly this one unlisted player, and `skillcorner.matches.status` says the value is as published. Open in SkillCorner's data.
+
+### SkillCorner: match.json has no published specification (2026-10-24)
+
+- **Found:** writing the match tables' column descriptions.
+- **Problem:** SkillCorner's `opendata` README describes `match.json` in one line, and no specification lists its fields; half of the 20 files also carry `last_modified` and `playing_time.sequences` for every player, and the other half carry neither.
+- **Fix:** the descriptions are written from the field names and the 20 files' values, and each match table's description says so. Open until SkillCorner documents the file.

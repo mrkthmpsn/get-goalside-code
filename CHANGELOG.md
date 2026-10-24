@@ -18,8 +18,10 @@ Each release lists the table schema versions its converters write. A new schema 
 - The first table schemas: `skillcorner.dynamic_events` v1 (321 columns) and `skillcorner.phases_of_play` v1 (43 columns), each partitioned by `match_id` and with column descriptions from SkillCorner's 2025-02-16 CSV specifications. Their pages are in `docs/schemas/`.
 - `goalside.skillcorner.dynamic_events` and `goalside.skillcorner.phases_of_play`, each with a download, convert and scan function (`download_dynamic_events`, `convert_dynamic_events`, `scan_dynamic_events`, and the same for phases of play). The converters check the categorical columns against the `CodedEnum` event types in `goalside.skillcorner.event_types`.
 - `goalside.io.fetch`, for downloads written through a `.part` file; `goalside.io.scan.scan_table`, which scans a table with its partition columns typed as the schema declares them; and `goalside.schemas.write_markdown`, which writes one page per schema version.
+- Match information from `match.json`: the `skillcorner.matches` (56 columns), `skillcorner.match_periods` (7), `skillcorner.match_players` (28) and `skillcorner.match_player_periods` (8) v1 schemas, each partitioned by `match_id`, and `goalside.skillcorner.match` with `download_match`, `convert_match` and a scan function per table.
 
 ### Dependencies
 
 - `pyarrow` (26.0 or later).
 - `polars` (2.0 or later).
+- `tzdata`, on Windows only, so that UTC timestamps read back as Python values.
