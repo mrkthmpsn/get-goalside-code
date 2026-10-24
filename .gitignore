@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Data and outputs stay out of the repo
+data/
+outputs/
+
+# Local environment
+.env
+.idea/
+.vscode/
