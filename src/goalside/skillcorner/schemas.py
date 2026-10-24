@@ -13,7 +13,9 @@ no specification for ``match.json``, so the descriptions of the four match
 tables (``skillcorner.matches``, ``match_periods``, ``match_players`` and
 ``match_player_periods``) are written from its field names and the values in
 the 20 matches of ``opendata/data/matches/``, and their table descriptions say
-so.
+so. The descriptions of ``skillcorner.tracking`` and ``tracking_frames`` come
+from the README's "Tracking Data Description" section and the tracking files'
+values.
 
 This module imports only ``pyarrow`` and ``goalside.schemas``, so a pipeline
 can write a stated schema version without the converters.
@@ -36,6 +38,8 @@ DATE = pa.date32()
 
 MATCH_ID = pa.field("match_id", INT)
 MATCH_ID_DESCRIPTION = "SkillCorner match ID, held in the partition directory name."
+PERIOD = pa.field("period", INT)
+PERIOD_DESCRIPTION = "Period of the match, 1 or 2 in the published files, held in the partition directory name."
 
 NOT_IN_SPECIFICATION = "Not in the 2025-02-16 specification."
 
@@ -411,17 +415,34 @@ PHASES_OF_PLAY_COLUMNS = [
 
 
 def _match_partitioned_schema(
-    name: str, description: str, columns: list[tuple[str, pa.DataType, str]]
+    name: str,
+    description: str,
+    columns: list[tuple[str, pa.DataType, str]],
+    by_period: bool = False,
 ) -> TableSchema:
-    """Build version 1 of a table partitioned by ``match_id`` from (name, type, description) rows."""
+    """Build version 1 of a table partitioned by ``match_id`` from (name, type, description) rows.
+
+    Args:
+        name: The schema name.
+        description: What one row of the table is.
+        columns: One (name, Arrow type, description) row per file column.
+        by_period: Partition by ``period`` as well, inside each match.
+
+    Returns:
+        The ``TableSchema``, unregistered.
+    """
     arrow_columns = pa.schema([(column, type_) for column, type_, _ in columns])
     descriptions = {column: text for column, _, text in columns}
     descriptions[MATCH_ID.name] = MATCH_ID_DESCRIPTION
+    partitions = (MATCH_ID,)
+    if by_period:
+        partitions = (MATCH_ID, PERIOD)
+        descriptions[PERIOD.name] = PERIOD_DESCRIPTION
     return TableSchema(
         name=name,
         version=1,
         columns=arrow_columns,
-        partitions=(MATCH_ID,),
+        partitions=partitions,
         description=description,
         column_descriptions=descriptions,
     )
@@ -596,3 +617,65 @@ MATCH_PLAYER_PERIODS = _match_partitioned_schema(
     MATCH_PLAYER_PERIODS_COLUMNS,
 )
 register(MATCH_PLAYER_PERIODS)
+
+TRACKING_SOURCE = (
+    "The column descriptions come from the Tracking Data Description section of the "
+    "opendata README, the published description of the tracking JSONL, and from its values. "
+    "Nested JSON keys are joined with _. Coordinates are metres from the centre of the "
+    "pitch, x along the long side and y along the short side; which end each team attacks "
+    "is in match_periods.home_team_side."
+)
+
+IMAGE_CORNERS = (
+    ("x_top_left", "x coordinate (m) of the top-left corner"),
+    ("y_top_left", "y coordinate (m) of the top-left corner"),
+    ("x_bottom_left", "x coordinate (m) of the bottom-left corner"),
+    ("y_bottom_left", "y coordinate (m) of the bottom-left corner"),
+    ("x_bottom_right", "x coordinate (m) of the bottom-right corner"),
+    ("y_bottom_right", "y coordinate (m) of the bottom-right corner"),
+    ("x_top_right", "x coordinate (m) of the top-right corner"),
+    ("y_top_right", "y coordinate (m) of the top-right corner"),
+)
+
+TRACKING_COLUMNS = [
+    ("frame", INT, "Tracking frame, at 10 fps."),
+    ("player_id", INT, "ID of the player, as match_players.id."),
+    ("x", FLOAT, "x coordinate (m) of the player."),
+    ("y", FLOAT, "y coordinate (m) of the player."),
+    ("is_detected", BOOL, "Whether the player is detected in the video; false where SkillCorner's model extrapolated the position of a player outside the camera's view."),
+]
+
+TRACKING_FRAMES_COLUMNS = [
+    ("frame", INT, "Tracking frame, at 10 fps."),
+    ("timestamp", CLOCK, "Match clock of the frame, to a tenth of a second; the second period starts at 45:00."),
+    ("ball_data_x", FLOAT, "x coordinate (m) of the ball; null on frames where the broadcast shows no play."),
+    ("ball_data_y", FLOAT, "y coordinate (m) of the ball."),
+    ("ball_data_z", FLOAT, "Height (m) of the ball."),
+    ("ball_data_is_detected", BOOL, "Whether the ball is detected in the video."),
+    ("possession_player_id", INT, "ID of the player in possession; null when no player has the ball."),
+    ("possession_group", LABEL, "Team in possession, home team or away team; null when neither has the ball."),
+    *[
+        (f"image_corners_projection_{corner}", FLOAT, f"{text} of the camera's view projected onto the pitch.")
+        for corner, text in IMAGE_CORNERS
+    ],
+]
+
+TRACKING = _match_partitioned_schema(
+    "skillcorner.tracking",
+    "One row per player per tracking frame, from the extrapolated tracking JSONL, which "
+    "lists all 22 players in every frame where the broadcast shows play; frames without "
+    "play have no rows. " + TRACKING_SOURCE,
+    TRACKING_COLUMNS,
+    by_period=True,
+)
+register(TRACKING)
+
+TRACKING_FRAMES = _match_partitioned_schema(
+    "skillcorner.tracking_frames",
+    "One row per tracking frame within a period, with the match clock, the ball, "
+    "possession and the camera's view projected onto the pitch, including frames "
+    "without play. " + TRACKING_SOURCE,
+    TRACKING_FRAMES_COLUMNS,
+    by_period=True,
+)
+register(TRACKING_FRAMES)

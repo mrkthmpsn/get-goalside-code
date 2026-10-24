@@ -1,8 +1,9 @@
-"""Dynamic events, phases of play and match information from SkillCorner's published files.
+"""Every SkillCorner table, converted from the published files of the opendata matches.
 
-Match 1925299 runs on every test run; ``--run-large`` adds the other 19 matches
-in ``opendata/data/matches/``, about 100 MB of dynamic events in all. Files are
-downloaded once into the ``test_data_dir`` cache.
+Match 1925299's CSVs and ``match.json`` run on every test run; ``--run-large``
+adds the other 19 matches in ``opendata/data/matches/`` (about 100 MB of dynamic
+events) and every match's tracking (about 1.8 GB). Files are downloaded once
+into the ``test_data_dir`` cache.
 """
 
 from pathlib import Path
@@ -23,6 +24,14 @@ from goalside.skillcorner.schemas import (
     MATCH_PLAYERS,
     MATCHES,
     PHASES_OF_PLAY,
+    TRACKING,
+    TRACKING_FRAMES,
+)
+from goalside.skillcorner.tracking import (
+    convert_tracking,
+    download_tracking,
+    scan_tracking,
+    scan_tracking_frames,
 )
 
 # Rows in each match's published CSVs, counted on 2026-10-24 with an independent converter.
@@ -91,16 +100,20 @@ def test_headers_match_the_schemas(converted_match):
     assert phases_header == phase_names[:1] + ["match_id"] + phase_names[1:]
 
 
-@pytest.mark.parametrize("schema", ALL_SCHEMAS, ids=lambda schema: schema.name)
-def test_tables_validate_with_no_problems(converted_match, test_data_dir, schema):
+def match_problems(test_data_dir, schema, match_id):
+    """Validate a table and keep the problems in one match's partition or the table as a whole."""
     table_folder = tables_dir(test_data_dir) / schema.table
-    partition = f"match_id={converted_match.match_id}"
+    partition = f"match_id={match_id}"
     report = validate(table_folder, schema.name, schema.version, raise_on_error=False)
-    match_problems = [
+    return [
         problem for problem in report.problems
         if problem.file is None or problem.file.parts[0] == partition
     ]
-    assert match_problems == []
+
+
+@pytest.mark.parametrize("schema", ALL_SCHEMAS, ids=lambda schema: schema.name)
+def test_tables_validate_with_no_problems(converted_match, test_data_dir, schema):
+    assert match_problems(test_data_dir, schema, converted_match.match_id) == []
 
 
 def test_row_counts_and_phase_indexes(converted_match):
@@ -137,3 +150,82 @@ def test_match_1925299_details(converted_match):
     ]
     assert players.height == 36
     assert players["playing_time_total_minutes_played"].null_count() == 4
+
+
+# Counts from an independent converter, for the matches counted when it was written.
+TRACKING_COUNTS = {
+    1925299: {
+        "frames_without_period": 19,
+        "frames_without_players": 13_340,
+        "player_frames": 1_054_724,
+    },
+    1996435: {"player_frames": 957_682},
+}
+
+
+@pytest.fixture(scope="module")
+def converted_tracking(converted_match, test_data_dir):
+    """Download and convert one match's tracking, about 90–100 MB, once per match."""
+    download_tracking(converted_match.match_id, test_data_dir)
+    return convert_tracking(converted_match.match_id, test_data_dir)
+
+
+@pytest.mark.large
+@pytest.mark.parametrize("schema", (TRACKING, TRACKING_FRAMES), ids=lambda schema: schema.name)
+def test_tracking_validates_with_no_problems(
+    converted_match, converted_tracking, test_data_dir, schema
+):
+    assert match_problems(test_data_dir, schema, converted_match.match_id) == []
+
+
+@pytest.mark.large
+def test_tracking_counts(converted_match, converted_tracking):
+    expected = TRACKING_COUNTS.get(converted_match.match_id, {})
+    counted = {name: getattr(converted_tracking, name) for name in expected}
+    assert counted == expected
+
+
+@pytest.mark.large
+def test_null_period_records_are_the_frames_outside_the_periods(
+    converted_match, converted_tracking
+):
+    """Records number every frame from 0, and those outside match.json's periods have no period."""
+    records = converted_tracking.frames + converted_tracking.frames_without_period
+    last_frame = records - 1
+    periods = pl.read_parquet(converted_match.tables[MATCH_PERIODS.name])
+    in_periods = sum(
+        min(end_frame, last_frame) - start_frame + 1
+        for start_frame, end_frame in periods.select("start_frame", "end_frame").rows()
+    )
+    assert converted_tracking.frames == in_periods
+
+
+@pytest.mark.large
+def test_tracking_players_are_in_the_lineup_and_number_22(
+    converted_match, converted_tracking, test_data_dir
+):
+    match_id = converted_match.match_id
+    tracking = scan_tracking(test_data_dir).filter(pl.col("match_id") == match_id)
+    lineup = pl.read_parquet(converted_match.tables[MATCH_PLAYERS.name])["id"]
+    tracked = tracking.select("player_id").unique().collect()["player_id"]
+    assert set(tracked.to_list()) <= set(lineup.to_list())
+    players_per_frame = tracking.group_by("period", "frame").len().collect()["len"]
+    assert set(players_per_frame.to_list()) == {22}
+
+
+@pytest.mark.large
+def test_tracking_frames_lie_within_their_period(
+    converted_match, converted_tracking, test_data_dir
+):
+    match_id = converted_match.match_id
+    frames = scan_tracking_frames(test_data_dir).filter(pl.col("match_id") == match_id)
+    ranges = frames.group_by("period").agg(
+        pl.col("frame").min().alias("first"), pl.col("frame").max().alias("last")
+    )
+    periods = pl.read_parquet(converted_match.tables[MATCH_PERIODS.name])
+    joined = ranges.collect().join(periods, on="period")
+    assert joined.height == periods.height
+    outside = joined.filter(
+        (pl.col("first") < pl.col("start_frame")) | (pl.col("last") > pl.col("end_frame"))
+    )
+    assert outside.height == 0
