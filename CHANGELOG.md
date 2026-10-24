@@ -15,7 +15,11 @@ Each release lists the table schema versions its converters write. A new schema 
 - The schema registry: `register()`, `get_schema(name, version=None)` and `newest(name)`, which reject a second registration of the same name and version and return a given or the newest version.
 - `goalside.schemas.validate(folder, name, version)`, which checks every Parquet file under a table's folder against a schema version (columns, types, nullability, partition directories and footer keys) and returns or raises a report listing each problem by file and column.
 - `goalside.io.parquet.write_parquet()` and `ParquetTableWriter`, which write a table checked against its schema with six footer keys: `goalside.schema`, `goalside.schema_version`, `goalside.version`, `source`, `match_id` and `credit`. Also `partition_path()`, for the `match_id=<id>/period=<n>` layout, and `row_groups()`, for per-row-group statistics read from a file's footer.
+- The first table schemas: `skillcorner.dynamic_events` v1 (321 columns) and `skillcorner.phases_of_play` v1 (43 columns), each partitioned by `match_id` and with column descriptions from SkillCorner's 2025-02-16 CSV specifications. Their pages are in `docs/schemas/`.
+- `goalside.skillcorner.dynamic_events` and `goalside.skillcorner.phases_of_play`, each with a download, convert and scan function (`download_dynamic_events`, `convert_dynamic_events`, `scan_dynamic_events`, and the same for phases of play). The converters check the categorical columns against the `CodedEnum` event types in `goalside.skillcorner.event_types`.
+- `goalside.io.fetch`, for downloads written through a `.part` file; `goalside.io.scan.scan_table`, which scans a table with its partition columns typed as the schema declares them; and `goalside.schemas.write_markdown`, which writes one page per schema version.
 
 ### Dependencies
 
 - `pyarrow` (26.0 or later).
+- `polars` (2.0 or later).

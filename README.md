@@ -4,7 +4,7 @@
 
 ## Status
 
-The package is pre-release (`0.1.0.dev0`) and is not on PyPI yet. The first release, 0.1.0, will include the SkillCorner loaders, table schemas and frame functions; until then, the package has its data-directory function, the table schema registry with `goalside.schemas.validate()`, and the Parquet writer the loaders will use, and the API may change.
+The package is pre-release (`0.1.0.dev0`) and is not on PyPI yet. The first release, 0.1.0, will include the SkillCorner loaders, table schemas and frame functions; so far it loads SkillCorner's dynamic events and phases of play, and the API may change.
 
 ## Installing
 
@@ -25,6 +25,26 @@ The loaders download each provider's files into a data directory and write the c
 3. `data/` under the current working directory.
 
 Because of the last step, running from two different working directories downloads everything twice, which setting `GOALSIDE_DATA_DIR` to one fixed path avoids.
+
+## SkillCorner dynamic events and phases of play
+
+Each data type has a download, a convert and a scan function. The download is skipped when the file is already in the data directory:
+
+```python
+from goalside.schemas import validate
+from goalside.skillcorner.dynamic_events import (
+    convert_dynamic_events,
+    download_dynamic_events,
+    scan_dynamic_events,
+)
+
+download_dynamic_events(1925299)
+convert_dynamic_events(1925299)
+validate("data/skillcorner/tables/dynamic_events", "skillcorner.dynamic_events", 1)
+events = scan_dynamic_events().collect()
+```
+
+`goalside.skillcorner.phases_of_play` has the same three functions for phases of play. The converted tables are in `data/skillcorner/tables/`, and their columns are documented in [docs/schemas/](docs/schemas/), one page per schema version. To convert a file from a local clone of SkillCorner's `opendata` repository, pass its path as `source`, as in `convert_dynamic_events(1925299, source="opendata/data/matches/1925299/1925299_dynamic_events.csv")`.
 
 ## Crediting the data
 

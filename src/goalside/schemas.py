@@ -240,6 +240,35 @@ def newest(name: str) -> TableSchema:
     return REGISTRY.get(name)
 
 
+def write_markdown(
+    folder: str | PathLike[str], registry: SchemaRegistry | None = None
+) -> list[Path]:
+    """Write one Markdown page per registered schema version, from ``to_markdown``.
+
+    Each page is ``<folder>/<name>.v<version>.md``, and an existing page is
+    replaced.
+
+    Args:
+        folder: The folder to write the pages to, created if missing.
+        registry: The registry whose schemas are written; ``REGISTRY`` if ``None``.
+
+    Returns:
+        List of the written pages, in name then version order.
+    """
+    registry = registry or REGISTRY
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    pages = []
+    for name in registry.names():
+        for version in registry.versions(name):
+            schema = registry.get(name, version)
+            page = folder / f"{name}.v{version}.md"
+            markdown = schema.to_markdown()
+            page.write_text(markdown, encoding="utf-8", newline="\n")
+            pages.append(page)
+    return pages
+
+
 ERROR = "error"
 WARNING = "warning"
 
