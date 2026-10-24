@@ -1,5 +1,6 @@
-"""Downloading files over HTTP, and recognising Git LFS pointer files."""
+"""Downloading files over HTTP, hashing them, and recognising Git LFS pointer files."""
 
+import hashlib
 import urllib.request
 from os import PathLike
 from pathlib import Path
@@ -7,14 +8,18 @@ from pathlib import Path
 LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1"
 
 CHUNK_BYTES = 1 << 20
+PARTIAL_CONTENT = 206
 
 
 def fetch(url: str, dest: str | PathLike[str]) -> Path:
     """Download a URL to a file, through a ``.part`` file renamed once complete.
 
     A download that fails part-way leaves only the ``.part`` file, so a file at
-    ``dest`` is always complete. Parent directories are created, and an
-    existing file at ``dest`` is replaced.
+    ``dest`` is always complete. When a ``.part`` file is already there, the
+    rest of the file is requested with an HTTP ``Range`` header and appended;
+    a server that answers with the whole file has it written from the start.
+    Parent directories are created, and an existing file at ``dest`` is
+    replaced.
 
     Args:
         url: The URL to download.
@@ -26,11 +31,33 @@ def fetch(url: str, dest: str | PathLike[str]) -> Path:
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     partial = dest.with_name(dest.name + ".part")
-    with urllib.request.urlopen(url) as response, partial.open("wb") as out:
-        while chunk := response.read(CHUNK_BYTES):
-            out.write(chunk)
+    resume_from = partial.stat().st_size if partial.exists() else 0
+    request = urllib.request.Request(url)
+    if resume_from:
+        request.add_header("Range", f"bytes={resume_from}-")
+    with urllib.request.urlopen(request) as response:
+        resumed = resume_from > 0 and response.getcode() == PARTIAL_CONTENT
+        with partial.open("ab" if resumed else "wb") as out:
+            while chunk := response.read(CHUNK_BYTES):
+                out.write(chunk)
     partial.replace(dest)
     return dest
+
+
+def sha256(path: str | PathLike[str]) -> str:
+    """Get the SHA256 digest of a file, read a megabyte at a time.
+
+    Args:
+        path: The file to hash.
+
+    Returns:
+        The digest as 64 lower-case hex characters.
+    """
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as file:
+        while chunk := file.read(CHUNK_BYTES):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def is_lfs_pointer(path: str | PathLike[str]) -> bool:
