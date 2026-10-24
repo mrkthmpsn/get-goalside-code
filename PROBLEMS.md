@@ -68,6 +68,13 @@ Entries are grouped by the release they were fixed in, under the same version he
 - **Cause:** the rewrite replaced the start of a wrapped sentence without rewrapping its end, and no style check ran on the rewritten commits.
 - **Fix:** the docstring is rewrapped in "Add SkillCorner match info tables".
 
+### A tracking test assumed every match has 19 null-period records (2026-10-24)
+
+- **Found:** the first `--run-large` run over all 20 matches' tracking, before the tracking tables were committed.
+- **Problem:** the test asserted 19 records with a null `period` per match, and 8 of the 20 matches have between 9 and 13,459.
+- **Cause:** the figure was taken from 1925299 and 1953632, the two files whose null-period records had been counted, and assumed for the rest. The null-period records are the frames outside `match.json`'s periods, so their number follows the periods' start and end frames, which vary between matches.
+- **Fix:** the test checks that the records with a period are exactly the frames inside `skillcorner.match_periods`, which holds for all 20, in "Add SkillCorner tracking".
+
 ### SkillCorner: 29 dynamic events columns absent from the specification (2026-10-24)
 
 - **Found:** writing column descriptions from SkillCorner's *Dynamic Events CSV Specifications* (2025-02-16).
@@ -84,10 +91,16 @@ Entries are grouped by the release they were fixed in, under the same version he
 
 - **Found:** checking every dynamic events `player_id` against `match.json`'s lineup, in all 20 matches.
 - **Problem:** M. Ghossaini (Melbourne City, number 50, on from 01:26:57) is `id` 972981 in `match.json` and `player_id` 973077 in all 35 of his dynamic events, and the file's `status` is `not_started` although the match was played. The other 19 matches' event players are all in their lineups.
-- **Fix:** the tests allow exactly this one unlisted player, and `skillcorner.matches.status` says the value is as published. Open in SkillCorner's data.
+- **Fix:** the tests allow exactly this one unlisted player, and `skillcorner.matches.status` says the value is as published. Its tracking uses 972981, as `match.json` does, so the dynamic events are the file that differs. Open in SkillCorner's data.
 
 ### SkillCorner: match.json has no published specification (2026-10-24)
 
 - **Found:** writing the match tables' column descriptions.
 - **Problem:** SkillCorner's `opendata` README describes `match.json` in one line, and no specification lists its fields; half of the 20 files also carry `last_modified` and `playing_time.sequences` for every player, and the other half carry neither.
 - **Fix:** the descriptions are written from the field names and the 20 files' values, and each match table's description says so. Open until SkillCorner documents the file.
+
+### SkillCorner: six matches' tracking ends a frame before match.json's last period (2026-10-24)
+
+- **Found:** comparing every match's tracking frames with `skillcorner.match_periods`.
+- **Problem:** in 1899585, 1927964, 1953632, 1986691, 1996436 and 2006229, `match.json` ends period 2 one frame after the tracking's last record, such as frame 59,250 against 59,249 in 1953632. The other 14 matches' tracking holds every frame of both periods, and every match's period 1 is covered exactly.
+- **Fix:** none needed in the tables, whose frames stay within the periods; a frame count derived from `match_periods` is one higher than the tracking's for these six. Open in SkillCorner's data.

@@ -4,7 +4,7 @@
 
 ## Status
 
-The package is pre-release (`0.1.0.dev0`) and is not on PyPI yet. The first release, 0.1.0, will include the SkillCorner loaders, table schemas and frame functions; so far it loads SkillCorner's dynamic events, phases of play and match information, and the API may change.
+The package is pre-release (`0.1.0.dev0`) and is not on PyPI yet. The first release, 0.1.0, will include the SkillCorner loaders, table schemas and frame functions; so far it loads SkillCorner's dynamic events, phases of play, match information and tracking, and the API may change.
 
 ## Installing
 
@@ -26,7 +26,7 @@ The loaders download each provider's files into a data directory and write the c
 
 Because of the last step, running from two different working directories downloads everything twice, which setting `GOALSIDE_DATA_DIR` to one fixed path avoids.
 
-## SkillCorner dynamic events, phases of play and match information
+## SkillCorner dynamic events, phases of play, match information and tracking
 
 Each data type has a download, a convert and a scan function. The download is skipped when the file is already in the data directory:
 
@@ -44,7 +44,7 @@ validate("data/skillcorner/tables/dynamic_events", "skillcorner.dynamic_events",
 events = scan_dynamic_events().collect()
 ```
 
-`goalside.skillcorner.phases_of_play` has the same three functions for phases of play. `goalside.skillcorner.match` converts a match's `match.json` into four tables with `download_match` and `convert_match`: `skillcorner.matches` (score, teams, pitch size), `skillcorner.match_periods` (each period's frames and the home team's direction of attack), `skillcorner.match_players` (the squad) and `skillcorner.match_player_periods` (each player's time in each period), with a scan function for each. The converted tables are in `data/skillcorner/tables/`, and their columns are documented in [docs/schemas/](docs/schemas/), one page per schema version. To convert a file from a local clone of SkillCorner's `opendata` repository, pass its path as `source`, as in `convert_dynamic_events(1925299, source="opendata/data/matches/1925299/1925299_dynamic_events.csv")`.
+`goalside.skillcorner.phases_of_play` has the same three functions for phases of play. `goalside.skillcorner.match` converts a match's `match.json` into four tables with `download_match` and `convert_match`: `skillcorner.matches` (score, teams, pitch size), `skillcorner.match_periods` (each period's frames and the home team's direction of attack), `skillcorner.match_players` (the squad) and `skillcorner.match_player_periods` (each player's time in each period), with a scan function for each. `goalside.skillcorner.tracking` downloads a match's tracking (about 90–100 MB, from GitHub's LFS host) and streams it into `skillcorner.tracking`, one row per player per frame at 10 fps, and `skillcorner.tracking_frames`, one row per frame with the ball and possession, both partitioned by period. The converted tables are in `data/skillcorner/tables/`, and their columns are documented in [docs/schemas/](docs/schemas/), one page per schema version. To convert a file from a local clone of SkillCorner's `opendata` repository, pass its path as `source`, as in `convert_dynamic_events(1925299, source="opendata/data/matches/1925299/1925299_dynamic_events.csv")`.
 
 ## Crediting the data
 
