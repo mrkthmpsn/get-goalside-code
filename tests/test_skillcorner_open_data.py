@@ -15,15 +15,29 @@ import pytest
 from goalside.io.parquet import partition_path, row_groups
 from goalside.schemas import validate
 from goalside.skillcorner._opendata import tables_dir
-from goalside.skillcorner.dynamic_events import convert_dynamic_events, download_dynamic_events
+from goalside.skillcorner.dynamic_events import (
+    convert_dynamic_events,
+    download_dynamic_events,
+    scan_dynamic_events,
+)
 from goalside.skillcorner.match import (
     convert_match,
     download_match,
     scan_match_periods,
     scan_match_players,
 )
-from goalside.skillcorner.phases_of_play import convert_phases_of_play, download_phases_of_play
-from goalside.skillcorner.frames import pose_tracking_rows
+from goalside.skillcorner.phases_of_play import (
+    convert_phases_of_play,
+    download_phases_of_play,
+    scan_phases_of_play,
+)
+from goalside.skillcorner.frames import (
+    DYNAMIC_EVENTS_COORDINATES,
+    PHASES_OF_PLAY_COORDINATES,
+    pose_frame,
+    pose_tracking_rows,
+    to_pitch_frame,
+)
 from goalside.skillcorner.pose import (
     SAMPLE_MATCH_ID,
     convert_pose,
@@ -396,3 +410,109 @@ def test_full_pose_and_tracking_frames_pair_at_the_same_timestamps(converted_pos
     assert paired.height > 0
     assert paired["pose_timestamp"].null_count() == 0
     assert (paired["pose_timestamp"] == paired["timestamp"]).all()
+
+
+def distance(x_column, y_column, other_x_column, other_y_column):
+    """An expression for the distance between two (x, y) column pairs."""
+    dx = pl.col(x_column) - pl.col(other_x_column)
+    dy = pl.col(y_column) - pl.col(other_y_column)
+    return (dx**2 + dy**2).sqrt()
+
+
+def test_sample_events_in_the_pitch_frame_sit_on_the_players_mid_hip(
+    converted_sample, test_data_dir
+):
+    """1925299's 5 events inside the sample's tracking frames, against the event player's midHip."""
+    sample_dir, _ = converted_sample
+    events_csv = download_dynamic_events(SAMPLE_MATCH_ID, test_data_dir)
+    convert_dynamic_events(SAMPLE_MATCH_ID, sample_dir, source=events_csv)
+    in_sample = pl.col("frame_start").is_between(49_795, 49_918)
+    events = scan_dynamic_events(sample_dir).filter(in_sample)
+    events = to_pitch_frame(events, DYNAMIC_EVENTS_COORDINATES)
+    events = events.with_columns(pose_frame=pose_frame(pl.col("frame_start")))
+    mid_hips = scan_pose(sample_dir).filter(pl.col("joint").cast(pl.String) == "midHip")
+    joined = events.join(
+        mid_hips, left_on=["pose_frame", "player_id"], right_on=["frame", "player_id"]
+    )
+    distances = joined.select(
+        distance("x_start", "y_start", "x", "y").alias("distance"),
+        pl.col("attacking_side").cast(pl.String),
+    ).collect()
+    assert distances.height == 5
+    assert distances["attacking_side"].to_list().count("right_to_left") == 2
+    assert distances["distance"].max() < 0.25
+
+
+EVENT_POSITIONS = (
+    ("frame_start", "player_id", "x_start", "y_start"),
+    ("frame_end", "player_id", "x_end", "y_end"),
+    (
+        "frame_start",
+        "player_in_possession_id",
+        "player_in_possession_x_start",
+        "player_in_possession_y_start",
+    ),
+)
+
+
+@pytest.mark.large
+@pytest.mark.parametrize("frame_column, player_column, x_column, y_column", EVENT_POSITIONS)
+def test_events_in_the_pitch_frame_match_tracking(
+    converted_match,
+    converted_tracking,
+    test_data_dir,
+    frame_column,
+    player_column,
+    x_column,
+    y_column,
+):
+    """Flipped event positions lie on the player's tracking position, and unflipped ones 50 m off.
+
+    In the 10 matches whose match.json publishes playing_time.sequences the
+    flipped positions equal tracking's; in the other 10 their medians are
+    0.14-0.27 m. Unflipped, right_to_left rows lie at least 50 m away.
+    """
+    match_id = converted_match.match_id
+    raw = scan_dynamic_events(test_data_dir).filter(pl.col("match_id") == match_id)
+    raw = raw.with_columns(pl.col(x_column).alias("raw_x"), pl.col(y_column).alias("raw_y"))
+    events = to_pitch_frame(raw, DYNAMIC_EVENTS_COORDINATES).drop_nulls([player_column, x_column])
+    tracking = scan_tracking(test_data_dir).filter(pl.col("match_id") == match_id).select(
+        "period",
+        "frame",
+        "player_id",
+        pl.col("x").alias("tracking_x"),
+        pl.col("y").alias("tracking_y"),
+    )
+    joined = events.join(
+        tracking,
+        left_on=["period", frame_column, player_column],
+        right_on=["period", "frame", "player_id"],
+    )
+    distances = joined.select(
+        distance(x_column, y_column, "tracking_x", "tracking_y").alias("flipped"),
+        distance("raw_x", "raw_y", "tracking_x", "tracking_y").alias("unflipped"),
+        pl.col("attacking_side").cast(pl.String),
+    ).collect()
+    right_to_left = distances.filter(pl.col("attacking_side") == "right_to_left")
+    assert distances.height > 1_000
+    assert distances["flipped"].median() < 0.5
+    assert (distances["flipped"] > 5).mean() < 0.05
+    assert right_to_left["unflipped"].median() > 20
+
+
+@pytest.mark.large
+def test_phases_in_the_pitch_frame_match_the_ball(
+    converted_match, converted_tracking, test_data_dir
+):
+    match_id = converted_match.match_id
+    phases = scan_phases_of_play(test_data_dir).filter(pl.col("match_id") == match_id)
+    phases = to_pitch_frame(phases, PHASES_OF_PLAY_COORDINATES)
+    ball = scan_tracking_frames(test_data_dir).filter(pl.col("match_id") == match_id)
+    ball = ball.drop_nulls("ball_data_x")
+    joined = phases.join(ball, left_on=["period", "frame_start"], right_on=["period", "frame"])
+    ball_distance = distance("x_start", "y_start", "ball_data_x", "ball_data_y")
+    distances = joined.select(ball_distance.alias("distance"))
+    distances = distances.collect()["distance"]
+    assert distances.len() > 100
+    assert distances.median() < 0.5
+    assert (distances > 5).mean() < 0.05

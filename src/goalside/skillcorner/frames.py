@@ -1,13 +1,17 @@
-"""Conversions between SkillCorner's tracking frames and body pose frames.
+"""Conversions between SkillCorner's tracking and body pose frames, and into tracking's pitch frame.
 
 Tracking, dynamic events and phases of play number frames at 10 fps, and body
 pose at 25 fps, from the same instant at frame 0, so pose frame = 2.5 ×
 tracking frame. An even tracking frame lands on a pose frame, and an odd one
 halfway between two.
+
+Tracking and pose give positions in one pitch frame for the whole match, and
+dynamic events and phases of play in the frame of the team acting, attacking
+towards +x. ``to_pitch_frame`` converts the second into the first.
 """
 
 from math import gcd
-from typing import TypeVar
+from typing import NamedTuple, TypeVar
 
 import polars as pl
 
@@ -73,3 +77,77 @@ def pose_tracking_rows(frame: Frame, column: str = "frame") -> Frame:
     coincides = pl.col(column) % TRACKING_STEP == 0
     paired_pose_frame = (pl.col(column) // TRACKING_STEP * POSE_STEP).cast(pl.Int32)
     return frame.filter(coincides).with_columns(pose_frame=paired_pose_frame)
+
+
+class CoordinateColumns(NamedTuple):
+    """The coordinate columns of a table in its acting team's frame.
+
+    Attributes:
+        x: Columns of x coordinates, negated on ``right_to_left`` rows.
+        y: Columns of y coordinates, negated on ``right_to_left`` rows.
+    """
+
+    x: tuple[str, ...]
+    y: tuple[str, ...]
+
+
+DYNAMIC_EVENTS_COORDINATES = CoordinateColumns(
+    x=(
+        "x_start",
+        "x_end",
+        "player_in_possession_x_start",
+        "player_in_possession_x_end",
+        "player_targeted_x_pass",
+        "player_targeted_x_reception",
+        "last_defensive_line_x_start",
+        "last_defensive_line_x_end",
+    ),
+    y=(
+        "y_start",
+        "y_end",
+        "player_in_possession_y_start",
+        "player_in_possession_y_end",
+        "player_targeted_y_pass",
+        "player_targeted_y_reception",
+    ),
+)
+
+PHASES_OF_PLAY_COORDINATES = CoordinateColumns(
+    x=("x_start", "x_end"),
+    y=("y_start", "y_end"),
+)
+
+RIGHT_TO_LEFT = "right_to_left"
+
+
+def to_pitch_frame(
+    frame: Frame, columns: CoordinateColumns, side_column: str = "attacking_side"
+) -> Frame:
+    """Convert coordinate columns from the acting team's frame into tracking's pitch frame.
+
+    Dynamic events and phases of play give ``x`` and ``y`` with the acting team
+    attacking towards +x, so on rows whose ``side_column`` is ``right_to_left``
+    both are negated relative to tracking. This negates them back on those rows
+    and leaves the others as they are. Labels such as ``channel_start`` and
+    ``third_start``, angles measured from the direction of attack, and
+    distances are left as published.
+
+    Args:
+        frame: A table holding ``side_column`` and the coordinate columns, such
+            as ``skillcorner.dynamic_events``.
+        columns: The columns to convert, ``DYNAMIC_EVENTS_COORDINATES`` or
+            ``PHASES_OF_PLAY_COORDINATES``; those missing from ``frame`` are skipped.
+        side_column: The column holding ``left_to_right`` or ``right_to_left``.
+
+    Returns:
+        ``frame`` with the coordinate columns in tracking's pitch frame and their
+        types kept, as a ``DataFrame`` or ``LazyFrame`` like ``frame``.
+    """
+    present = set(frame.collect_schema().names())
+    right_to_left = pl.col(side_column).cast(pl.String) == RIGHT_TO_LEFT
+    names = [name for name in columns.x + columns.y if name in present]
+    flipped = [
+        pl.when(right_to_left).then(-pl.col(name)).otherwise(pl.col(name)).alias(name)
+        for name in names
+    ]
+    return frame.with_columns(flipped)
