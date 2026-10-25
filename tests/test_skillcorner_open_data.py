@@ -25,6 +25,7 @@ from goalside.skillcorner.movement import with_movement
 from goalside.skillcorner.match import (
     convert_match,
     download_match,
+    scan_matches,
     scan_match_periods,
     scan_match_players,
 )
@@ -33,6 +34,7 @@ from goalside.skillcorner.phases_of_play import (
     download_phases_of_play,
     scan_phases_of_play,
 )
+from goalside.skillcorner.event_types import EventType
 from goalside.skillcorner.facing import JOINT_INDEX, facing_angle, joint_arrays, to_facing_frame
 from goalside.skillcorner.frames import (
     DYNAMIC_EVENTS_COORDINATES,
@@ -568,3 +570,85 @@ def test_sample_poses_turn_into_the_facing_frame(converted_sample):
     assert np.isfinite(angles).all()
     assert np.allclose(facing[:, JOINT_INDEX["midHip"], :2], 0, atol=1e-5)
     assert np.allclose(facing_angle(facing), 0, atol=1e-5)
+
+
+def test_sample_pose_plots(converted_sample):
+    """One player-frame of the pose sample as a snapshot, and five of their frames as a sequence."""
+    plot = pytest.importorskip("goalside.skillcorner.plot")
+    import matplotlib.pyplot as plt
+
+    sample_dir, _ = converted_sample
+    pose = scan_pose(sample_dir).collect()
+    first = pose.select("frame", "player_id").row(0, named=True)
+    player_rows = pose.filter(pl.col("player_id") == first["player_id"])
+    joints = player_rows.filter(pl.col("frame") == first["frame"])
+    joints = joints.with_columns(pl.col("joint").cast(pl.String))
+    snapshot = plot.plot_snapshot(joints, title="1925299 sample")
+    assert len(snapshot.axes) == 3
+
+    arrays = joint_arrays(player_rows)
+    window = arrays.points[:5]
+    origins = np.broadcast_to(window[0, JOINT_INDEX["midHip"], :2], (5, 2))
+    angles = np.full(5, facing_angle(window[0]))
+    facing = to_facing_frame(window, origins, angles)
+    labels = [str(frame) for frame in arrays.keys["frame"].to_list()[:5]]
+    sequence = plot.plot_sequence(facing, labels)
+    assert len(sequence.axes) == 10
+    plt.close("all")
+
+
+def test_events_drawn_on_an_mplsoccer_pitch(converted_match, test_data_dir):
+    if converted_match.match_id != EVERY_RUN_MATCH:
+        pytest.skip("draws 1925299's events")
+    plot = pytest.importorskip("goalside.skillcorner.plot")
+    mplsoccer = pytest.importorskip("mplsoccer")
+    import matplotlib.pyplot as plt
+
+    in_match = pl.col("match_id") == EVERY_RUN_MATCH
+    match = scan_matches(test_data_dir).filter(in_match).collect().row(0, named=True)
+    is_possession = pl.col("event_type").cast(pl.String) == EventType.PLAYER_POSSESSION.label
+    events = scan_dynamic_events(test_data_dir).filter(
+        (pl.col("match_id") == EVERY_RUN_MATCH) & is_possession
+    )
+    events = to_pitch_frame(events, DYNAMIC_EVENTS_COORDINATES).head(50).collect()
+    pitch = mplsoccer.Pitch(
+        pitch_type="skillcorner", pitch_length=match["pitch_length"], pitch_width=match["pitch_width"]
+    )
+    figure, axes = pitch.draw()
+    artists = plot.plot_events(axes, events)
+    assert len(artists) == 50
+    plt.close(figure)
+
+
+@pytest.mark.large
+def test_tracking_frame_and_animation_on_an_mplsoccer_pitch(
+    converted_match, converted_tracking, test_data_dir, tmp_path
+):
+    if converted_match.match_id != EVERY_RUN_MATCH:
+        pytest.skip("draws 1925299's tracking")
+    plot = pytest.importorskip("goalside.skillcorner.plot")
+    mplsoccer = pytest.importorskip("mplsoccer")
+    import matplotlib.pyplot as plt
+
+    in_match = pl.col("match_id") == EVERY_RUN_MATCH
+    match = scan_matches(test_data_dir).filter(in_match).collect().row(0, named=True)
+    match_players = scan_match_players(test_data_dir).filter(in_match).collect()
+    styles = plot.player_styles(match, match_players)
+    in_clip = in_match & pl.col("frame").is_between(1000, 1019)
+    frames = scan_tracking_frames(test_data_dir).filter(in_clip).collect()
+    players = scan_tracking(test_data_dir).filter(in_clip).collect()
+    pitch = mplsoccer.Pitch(
+        pitch_type="skillcorner", pitch_length=match["pitch_length"], pitch_width=match["pitch_width"]
+    )
+    figure, axes = pitch.draw()
+    first = players.filter(pl.col("frame") == 1000)
+    artists = plot.plot_tracking_frame(axes, first, styles)
+    assert len(artists.players.get_offsets()) == first.height == 22
+    plt.close(figure)
+
+    figure, axes = pitch.draw()
+    animation = plot.animate_tracking(axes, frames, players, styles)
+    path = tmp_path / "clip.gif"
+    animation.save(path, writer="pillow", fps=10)
+    assert path.stat().st_size > 0
+    plt.close(figure)

@@ -18,6 +18,9 @@ pytest_plugins = ["pytester"]
 
 TEST_DATA_DIR_ENV = "GOALSIDE_TEST_DATA_DIR"
 
+# Plots are drawn without a display, so a test never opens a window.
+os.environ.setdefault("MPLBACKEND", "Agg")
+
 JOINT_TYPE = pa.dictionary(pa.int32(), pa.string())
 
 
