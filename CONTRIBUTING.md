@@ -70,4 +70,4 @@ def scrabble_scores(text: str) -> dict[str, int]:
 3. If you changed dependencies, run `uv lock` and commit the lock file.
 4. If you changed a table, add a schema version as described above and a `CHANGELOG.md` entry.
 
-Bug reports are welcome as issues. Include the `goalside` version (`goalside.__version__`), the provider and match ID, and the table and schema version involved. Each problem found and fixed is recorded in [PROBLEMS.md](PROBLEMS.md), with how it was found and its cause, under the release that fixed it.
+Bug reports are welcome as issues. Include the `goalside` version (`goalside.__version__`), the provider and match ID, and the table and schema version involved. Each problem found in a released version is recorded in [PROBLEMS.md](PROBLEMS.md), with the versions it affects, its effect on tables and results, and the release that fixed it.
