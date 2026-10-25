@@ -85,7 +85,7 @@ Entries are grouped by the release they were fixed in, under the same version he
 
 - **Found:** listing `data/matches/` in SkillCorner's `opendata` repository.
 - **Problem:** the README says the repository holds 10 matches, and `data/matches/` holds 20.
-- **Fix:** the tests and documentation here use the 20 in `data/matches/`. Open in SkillCorner's repository.
+- **Fix:** the tests and documentation here use the 20 in `data/matches/`. The matches were released in two groups of 10, at different times, so the README's count is that of one group (see the event-position entry below). Open in SkillCorner's repository.
 
 ### SkillCorner: match 1953632's match.json disagrees with its dynamic events (2026-10-24)
 
@@ -108,5 +108,5 @@ Entries are grouped by the release they were fixed in, under the same version he
 ### SkillCorner: half the matches' event positions are offset from the published tracking (2026-10-25)
 
 - **Found:** comparing dynamic events' positions, in tracking's pitch frame, with the event player's tracking position at the same frame, match by match.
-- **Problem:** in the 10 matches whose `match.json` publishes `playing_time.sequences` and `last_modified`, `x_start`/`y_start` equal tracking's positions (a median distance of 0.000 m). In the other 10 (1886347, 1899585, 1925299, 1953632, 1996435, 2006229, 2011166, 2013725, 2015213 and 2017461) the median is 0.14 to 0.27 m, and phases of play's ball positions differ from tracking's ball by up to 0.31 m at the median, as if those matches' events were computed from a different version of the tracking.
+- **Problem:** in the 10 matches whose `match.json` publishes `playing_time.sequences` and `last_modified`, `x_start`/`y_start` equal tracking's positions (a median distance of 0.000 m). In the other 10 (1886347, 1899585, 1925299, 1953632, 1996435, 2006229, 2011166, 2013725, 2015213 and 2017461) the median is 0.14 to 0.27 m, and phases of play's ball positions differ from tracking's ball by up to 0.31 m at the median. The two groups are the two releases of 10 matches, produced at different times; in the 10 without `sequences`, the events appear to have been computed from a different version of the tracking than the one published.
 - **Fix:** the large tests allow a median of 0.5 m and check that unflipped `right_to_left` rows lie over 20 m away (at least 51.8 m in every match), so the flip is tested in both groups. Open in SkillCorner's data.
