@@ -23,6 +23,7 @@ from goalside.skillcorner.match import (
     scan_match_players,
 )
 from goalside.skillcorner.phases_of_play import convert_phases_of_play, download_phases_of_play
+from goalside.skillcorner.frames import pose_tracking_rows
 from goalside.skillcorner.pose import (
     SAMPLE_MATCH_ID,
     convert_pose,
@@ -371,3 +372,27 @@ def test_full_pose_window_reads_one_row_group(converted_pose, test_data_dir):
     last = first + 12
     overlapping = [group for group in groups if group["min"] <= last and group["max"] >= first]
     assert len(overlapping) == 1
+
+
+def test_full_pose_and_tracking_frames_pair_at_the_same_timestamps(converted_pose, test_data_dir):
+    """Every coinciding tracking frame finds its pose frame, at the same clock time."""
+    match_id, _ = converted_pose
+    tracking_frames = (
+        scan_tracking_frames(test_data_dir)
+        .filter(pl.col("match_id") == match_id)
+        .select("period", "frame", "timestamp")
+    )
+    pose_frames = (
+        scan_pose_frames(test_data_dir)
+        .filter(pl.col("match_id") == match_id)
+        .select(
+            "period",
+            pl.col("frame").alias("pose_frame"),
+            pl.col("timestamp").alias("pose_timestamp"),
+        )
+    )
+    coinciding = pose_tracking_rows(tracking_frames)
+    paired = coinciding.join(pose_frames, on=["period", "pose_frame"], how="left").collect()
+    assert paired.height > 0
+    assert paired["pose_timestamp"].null_count() == 0
+    assert (paired["pose_timestamp"] == paired["timestamp"]).all()

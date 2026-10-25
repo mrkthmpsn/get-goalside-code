@@ -11,7 +11,8 @@ under that provider's terms.
 SkillCorner's open data belongs to SkillCorner, and SkillCorner must be
 credited in anything published from it.
 
-src/goalside/skillcorner/jsonl.py adapts iter_sample and iter_match from
+src/goalside/skillcorner/jsonl.py adapts iter_sample and iter_match, and
+src/goalside/skillcorner/skeleton.py adapts JOINTS and SKELETON, from
 src/data/pose_loading.py in SkillCorner's opendata repository
 (https://github.com/SkillCorner/opendata), which is released under the
 following licence:
