@@ -20,6 +20,8 @@ Each release lists the table schema versions its converters write. A new schema 
 - `goalside.io.fetch`, for downloads written through a `.part` file; `goalside.io.scan.scan_table`, which scans a table with its partition columns typed as the schema declares them; and `goalside.schemas.write_markdown`, which writes one page per schema version.
 - Match information from `match.json`: the `skillcorner.matches` (56 columns), `skillcorner.match_periods` (7), `skillcorner.match_players` (28) and `skillcorner.match_player_periods` (8) v1 schemas, each partitioned by `match_id`, and `goalside.skillcorner.match` with `download_match`, `convert_match` and a scan function per table.
 - Tracking: the `skillcorner.tracking` (5 columns) and `skillcorner.tracking_frames` (16) v1 schemas, partitioned by `match_id` and `period`, and `goalside.skillcorner.tracking` with `download_tracking` (from GitHub's LFS host), `convert_tracking`, `scan_tracking` and `scan_tracking_frames`.
+- Body pose: the `skillcorner.pose` (7 columns), `skillcorner.pose_frames` (16) and `skillcorner.pose_players` (5) v1 schemas, partitioned by `match_id` and `period`, and `goalside.skillcorner.pose` with `download_pose_sample`, `download_pose_match` (checked against SkillCorner's manifest), `convert_pose`, a scan function per table and `pose_window`. The pose tables hold the players on the pitch, from `skillcorner.match_player_periods`, so `convert_match` runs first.
+- `goalside.io.fetch.fetch` resumes an interrupted download from its `.part` file, and `goalside.io.fetch.sha256` hashes a file.
 - `goalside.skillcorner.jsonl.iter_records`, which reads plain, gzipped and zipped JSONL one line at a time, adapted from SkillCorner's MIT-licensed code (see `NOTICE`).
 
 ### Dependencies
