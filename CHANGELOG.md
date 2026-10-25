@@ -25,6 +25,7 @@ Each release lists the table schema versions its converters write. A new schema 
   - `goalside.skillcorner.frames` with `pose_frame()` and `tracking_frame()` between 10 fps and 25 fps frames, `pose_tracking_rows()` for the frames where the two clocks coincide, and `to_pitch_frame()` with `DYNAMIC_EVENTS_COORDINATES` and `PHASES_OF_PLAY_COORDINATES`, which puts event and phase coordinates in tracking's pitch frame;
   - `goalside.skillcorner.skeleton` with the 29 `JOINTS` and 30 `BONES`;
   - `goalside.skillcorner.facing` with `facing_angle()`, `to_facing_frame()`, `mirror()` and `joint_arrays()`, which turns `skillcorner.pose` rows into pose arrays.
+- `goalside.skillcorner.movement.with_movement`, which adds `speed`, `direction`, `acceleration` and `turn_rate` to `skillcorner.tracking` rows: velocity from the frames one either side, the acceleration vector from the frames two either side, both from the positions as published.
 - `goalside.io.fetch.fetch` resumes an interrupted download from its `.part` file, and `goalside.io.fetch.sha256` hashes a file.
 - `goalside.skillcorner.jsonl.iter_records`, which reads plain, gzipped and zipped JSONL one line at a time, adapted from SkillCorner's MIT-licensed code (see `NOTICE`).
 

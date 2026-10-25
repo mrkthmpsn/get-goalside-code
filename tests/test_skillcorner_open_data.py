@@ -21,6 +21,7 @@ from goalside.skillcorner.dynamic_events import (
     download_dynamic_events,
     scan_dynamic_events,
 )
+from goalside.skillcorner.movement import with_movement
 from goalside.skillcorner.match import (
     convert_match,
     download_match,
@@ -518,6 +519,41 @@ def test_phases_in_the_pitch_frame_match_the_ball(
     assert distances.len() > 100
     assert distances.median() < 0.5
     assert (distances > 5).mean() < 0.05
+
+
+# The release of 10 matches whose match.json publishes playing_time.sequences.
+RELEASE_WITH_SEQUENCES = {
+    1874553, 1927964, 1959846, 1986691, 1996436, 2006363, 2007448, 2007721, 2010085, 2016236,
+}
+
+
+@pytest.mark.large
+def test_speed_averaged_over_detected_frames_is_the_events_speed_avg(
+    converted_match, converted_tracking, test_data_dir
+):
+    """Each event's speed_avg is the player's speed averaged over detected frames from start to end.
+
+    The median difference per match is 0.003 km/h in the release with
+    sequences, and 0.12-0.27 km/h in the other.
+    """
+    match_id = converted_match.match_id
+    tracking = scan_tracking(test_data_dir).filter(pl.col("match_id") == match_id)
+    speeds = with_movement(tracking).filter("is_detected").drop_nulls("speed")
+    events = (
+        scan_dynamic_events(test_data_dir)
+        .filter(pl.col("match_id") == match_id)
+        .drop_nulls(["speed_avg", "player_id"])
+        .with_columns(window_start=pl.coalesce("frame_physical_start", "frame_start"))
+    )
+    in_window = pl.col("frame").is_between(pl.col("window_start"), pl.col("frame_end"))
+    joined = events.join(speeds, on=["match_id", "period", "player_id"]).filter(in_window)
+    averages = joined.group_by("event_id").agg(
+        (pl.col("speed").mean() * 3.6).alias("speed_km_h"), pl.col("speed_avg").first()
+    )
+    differences = averages.select((pl.col("speed_km_h") - pl.col("speed_avg")).abs()).collect()
+    median = differences.to_series().median()
+    assert differences.height > 3_000
+    assert median < (0.01 if match_id in RELEASE_WITH_SEQUENCES else 0.5)
 
 
 def test_sample_poses_turn_into_the_facing_frame(converted_sample):

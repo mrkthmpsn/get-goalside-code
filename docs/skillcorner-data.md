@@ -19,6 +19,12 @@ Dynamic events and phases of play give `x` and `y` with the acting team attackin
 
 **For the tables:** a join between events and tracking by position, such as finding the nearest player to an event, needs a tolerance of about half a metre in the second release, and any measure of how closely events and tracking agree differs between the releases.
 
+## Tracking positions are rounded to 1 cm
+
+Every tracking `x` and `y` lies on a whole centimetre, and the positions are otherwise smooth from frame to frame: in 1925299 and 1996435 the second difference `(p(f + 1) − 2p(f) + p(f − 1)) / (0.1 s)²` has a median length of 1.41 m/s², of which the rounding alone produces 0.89 m/s², and exceeds 10 m/s² in 0.02–0.03% of player-frames. Extrapolated positions are as smooth, with no jump where `is_detected` switches. The dynamic events' `speed_avg` (km/h) is the central-difference speed `|p(f + 1) − p(f − 1)| / 0.2 s` averaged over the player's detected frames from `frame_start` (`frame_physical_start` on on-ball engagements) to `frame_end`: the median difference per match is 0.003 km/h in the release with `sequences` and 0.12–0.27 km/h in the other.
+
+**For the tables:** an acceleration over one frame either side is mostly rounding in an ordinary frame, so `goalside.skillcorner.movement` takes its acceleration over two frames either side, where the rounding gives a median of 0.22 m/s² against 1.03 m/s² measured.
+
 ## Match 1953632
 
 - M. Ghossaini (Melbourne City, number 50, on from 01:26:57) is `id` 972981 in `match.json` and in tracking, and `player_id` 973077 in all 35 of his dynamic events. In the other 19 matches every event player is in the lineup.
