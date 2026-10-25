@@ -27,6 +27,7 @@ Each release lists the table schema versions its converters write. A new schema 
   - `goalside.skillcorner.facing` with `facing_angle()`, `to_facing_frame()`, `mirror()` and `joint_arrays()`, which turns `skillcorner.pose` rows into pose arrays.
 - `goalside.skillcorner.movement.with_movement`, which adds `speed`, `direction`, `acceleration` and `turn_rate` to `skillcorner.tracking` rows: velocity from the frames one either side, the acceleration vector from the frames two either side, both from the positions as published.
 - `goalside.io.fetch.fetch` resumes an interrupted download from its `.part` file, and `goalside.io.fetch.sha256` hashes a file.
+- `goalside.skillcorner.plot`, behind the `plot` extra: `plot_snapshot` and `plot_sequence` for body pose, `player_styles`, `plot_tracking_frame` and `plot_events` for drawing tracking and events onto matplotlib axes in SkillCorner's pitch coordinates, and `animate_tracking` for animating a run of tracking frames.
 - `goalside.skillcorner.jsonl.iter_records`, which reads plain, gzipped and zipped JSONL one line at a time, adapted from SkillCorner's MIT-licensed code (see `NOTICE`).
 
 ### Dependencies
@@ -36,3 +37,4 @@ Each release lists the table schema versions its converters write. A new schema 
 - `orjson` (3.13 or later).
 - `numpy` (2.5 or later).
 - `tzdata`, on Windows only, so that UTC timestamps read back as Python values.
+- `matplotlib` (3.11 or later), in the optional `plot` extra.

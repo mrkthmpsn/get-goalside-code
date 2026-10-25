@@ -12,7 +12,7 @@ uv run pytest
 uv build
 ```
 
-`uv sync` installs the package and the development dependencies into `.venv/`, and `uv build` writes a wheel and a source distribution to `dist/`.
+`uv sync` installs the package and the development dependencies into `.venv/`, and `uv build` writes a wheel and a source distribution to `dist/`. The development dependencies include matplotlib, which the `plot` extra installs for users, and mplsoccer, whose pitches the plotting tests draw on.
 
 Tests that need open data download it into `goalside-data` in pytest's cache directory (`.pytest_cache/d/goalside-data/`), or into the folder named by `GOALSIDE_TEST_DATA_DIR` if that is set, and reuse it on later runs; `uv run pytest --cache-clear` empties the cache. Every run fetches the small files, about 5 MB per match. `uv run pytest --run-large` also runs the tests marked `large`, which need a match's tracking (about 100 MB) or a full body pose archive (about 600 MB).
 

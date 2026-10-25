@@ -50,6 +50,33 @@ events = scan_dynamic_events().collect()
 
 SkillCorner numbers tracking, dynamic events and phases of play frames at 10 fps and body pose frames at 25 fps. `goalside.skillcorner.frames.pose_frame` and `tracking_frame` convert between the two, and `pose_tracking_rows` keeps the rows of a tracking table at the instants that have a pose frame, every 200 ms. Dynamic events and phases of play give positions with the acting team attacking towards +x, and tracking and pose give them in one frame for the whole match; `to_pitch_frame(events, DYNAMIC_EVENTS_COORDINATES)` converts a scan of dynamic events into tracking's frame, and `PHASES_OF_PLAY_COORDINATES` does the same for phases. The stored tables keep SkillCorner's own frames. `goalside.skillcorner.facing` turns body poses into a frame centred on the player's hips and facing +x, and mirrors them left to right. `goalside.skillcorner.movement.with_movement(tracking)` adds each player's `speed` (m/s), `direction` (radians from +x), `acceleration` (the rate of change of speed, m/s²) and `turn_rate` (rad/s, positive towards the player's left) to tracking rows, with the definitions in the module's docstring.
 
+## Plotting
+
+`goalside.skillcorner.plot` draws the tables with matplotlib, which the `plot` extra installs: `pip install goalside[plot]`, or `uv sync --extra plot` from a clone.
+
+- `plot_snapshot(joints)` draws one player-frame of `skillcorner.pose` as a 3D skeleton beside two projections, with the player's left and right sides in different colours.
+- `plot_sequence(window, labels)` draws a window of poses in the facing frame as small multiples, a side view above a top view per frame.
+- `plot_tracking_frame(ax, players, styles)` draws one frame's players and ball in each team's kit colours, with positions SkillCorner estimated drawn hollow; `player_styles(match, match_players)` takes the colours and shirt numbers from the match tables.
+- `plot_events(ax, events)` draws events as arrows, once `to_pitch_frame` has put them in tracking's frame.
+- `animate_tracking(ax, frames, players, styles)` animates a run of tracking frames, saved with `.save("clip.gif", writer="pillow", fps=10)`, or as `.mp4` where ffmpeg is installed.
+
+The tracking and event plots draw onto any matplotlib axes in SkillCorner's pitch coordinates, metres from the centre spot. [mplsoccer](https://mplsoccer.readthedocs.io/) draws a pitch in those coordinates, sized from the match's row of `skillcorner.matches`, and is installed separately (`pip install mplsoccer`):
+
+```python
+import polars as pl
+from mplsoccer import Pitch
+
+from goalside.skillcorner.match import scan_matches
+
+match = scan_matches().filter(pl.col("match_id") == 1925299).collect().row(0, named=True)
+pitch = Pitch(
+    pitch_type="skillcorner",
+    pitch_length=match["pitch_length"],
+    pitch_width=match["pitch_width"],
+)
+figure, ax = pitch.draw()
+```
+
 ## Crediting the data
 
 SkillCorner's open data belongs to SkillCorner, and SkillCorner must be credited in anything published from it, such as a chart, a paper or a post. This repository's licence covers its code only.
