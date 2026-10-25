@@ -9,6 +9,7 @@ into the ``test_data_dir`` cache.
 from pathlib import Path
 from typing import NamedTuple
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -31,6 +32,7 @@ from goalside.skillcorner.phases_of_play import (
     download_phases_of_play,
     scan_phases_of_play,
 )
+from goalside.skillcorner.facing import JOINT_INDEX, facing_angle, joint_arrays, to_facing_frame
 from goalside.skillcorner.frames import (
     DYNAMIC_EVENTS_COORDINATES,
     PHASES_OF_PLAY_COORDINATES,
@@ -516,3 +518,17 @@ def test_phases_in_the_pitch_frame_match_the_ball(
     assert distances.len() > 100
     assert distances.median() < 0.5
     assert (distances > 5).mean() < 0.05
+
+
+def test_sample_poses_turn_into_the_facing_frame(converted_sample):
+    """All 4,953 of the sample's player-frames with joints have all 29."""
+    sample_dir, _ = converted_sample
+    arrays = joint_arrays(scan_pose(sample_dir))
+    assert arrays.points.shape == (4_953, 29, 3)
+    assert arrays.dropped == 0
+    angles = facing_angle(arrays.points)
+    mid_hips = arrays.points[:, JOINT_INDEX["midHip"], :2]
+    facing = to_facing_frame(arrays.points, mid_hips, angles)
+    assert np.isfinite(angles).all()
+    assert np.allclose(facing[:, JOINT_INDEX["midHip"], :2], 0, atol=1e-5)
+    assert np.allclose(facing_angle(facing), 0, atol=1e-5)
