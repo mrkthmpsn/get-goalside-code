@@ -104,3 +104,9 @@ Entries are grouped by the release they were fixed in, under the same version he
 - **Found:** comparing every match's tracking frames with `skillcorner.match_periods`.
 - **Problem:** in 1899585, 1927964, 1953632, 1986691, 1996436 and 2006229, `match.json` ends period 2 one frame after the tracking's last record, such as frame 59,250 against 59,249 in 1953632. The other 14 matches' tracking holds every frame of both periods, and every match's period 1 is covered exactly.
 - **Fix:** none needed in the tables, whose frames stay within the periods; a frame count derived from `match_periods` is one higher than the tracking's for these six. Open in SkillCorner's data.
+
+### SkillCorner: half the matches' event positions are offset from the published tracking (2026-10-25)
+
+- **Found:** comparing dynamic events' positions, in tracking's pitch frame, with the event player's tracking position at the same frame, match by match.
+- **Problem:** in the 10 matches whose `match.json` publishes `playing_time.sequences` and `last_modified`, `x_start`/`y_start` equal tracking's positions (a median distance of 0.000 m). In the other 10 (1886347, 1899585, 1925299, 1953632, 1996435, 2006229, 2011166, 2013725, 2015213 and 2017461) the median is 0.14 to 0.27 m, and phases of play's ball positions differ from tracking's ball by up to 0.31 m at the median, as if those matches' events were computed from a different version of the tracking.
+- **Fix:** the large tests allow a median of 0.5 m and check that unflipped `right_to_left` rows lie over 20 m away (at least 51.8 m in every match), so the flip is tested in both groups. Open in SkillCorner's data.

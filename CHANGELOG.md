@@ -21,6 +21,10 @@ Each release lists the table schema versions its converters write. A new schema 
 - Match information from `match.json`: the `skillcorner.matches` (56 columns), `skillcorner.match_periods` (7), `skillcorner.match_players` (28) and `skillcorner.match_player_periods` (8) v1 schemas, each partitioned by `match_id`, and `goalside.skillcorner.match` with `download_match`, `convert_match` and a scan function per table.
 - Tracking: the `skillcorner.tracking` (5 columns) and `skillcorner.tracking_frames` (16) v1 schemas, partitioned by `match_id` and `period`, and `goalside.skillcorner.tracking` with `download_tracking` (from GitHub's LFS host), `convert_tracking`, `scan_tracking` and `scan_tracking_frames`.
 - Body pose: the `skillcorner.pose` (7 columns), `skillcorner.pose_frames` (16) and `skillcorner.pose_players` (5) v1 schemas, partitioned by `match_id` and `period`, and `goalside.skillcorner.pose` with `download_pose_sample`, `download_pose_match` (checked against SkillCorner's manifest), `convert_pose`, a scan function per table and `pose_window`. The pose tables hold the players on the pitch, from `skillcorner.match_player_periods`, so `convert_match` runs first.
+- Frame and coordinate functions:
+  - `goalside.skillcorner.frames` with `pose_frame()` and `tracking_frame()` between 10 fps and 25 fps frames, `pose_tracking_rows()` for the frames where the two clocks coincide, and `to_pitch_frame()` with `DYNAMIC_EVENTS_COORDINATES` and `PHASES_OF_PLAY_COORDINATES`, which puts event and phase coordinates in tracking's pitch frame;
+  - `goalside.skillcorner.skeleton` with the 29 `JOINTS` and 30 `BONES`;
+  - `goalside.skillcorner.facing` with `facing_angle()`, `to_facing_frame()`, `mirror()` and `joint_arrays()`, which turns `skillcorner.pose` rows into pose arrays.
 - `goalside.io.fetch.fetch` resumes an interrupted download from its `.part` file, and `goalside.io.fetch.sha256` hashes a file.
 - `goalside.skillcorner.jsonl.iter_records`, which reads plain, gzipped and zipped JSONL one line at a time, adapted from SkillCorner's MIT-licensed code (see `NOTICE`).
 
@@ -29,4 +33,5 @@ Each release lists the table schema versions its converters write. A new schema 
 - `pyarrow` (26.0 or later).
 - `polars` (2.0 or later).
 - `orjson` (3.13 or later).
+- `numpy` (2.5 or later).
 - `tzdata`, on Windows only, so that UTC timestamps read back as Python values.
