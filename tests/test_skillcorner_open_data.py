@@ -12,11 +12,26 @@ from typing import NamedTuple
 import polars as pl
 import pytest
 
+from goalside.io.parquet import partition_path, row_groups
 from goalside.schemas import validate
 from goalside.skillcorner._opendata import tables_dir
 from goalside.skillcorner.dynamic_events import convert_dynamic_events, download_dynamic_events
-from goalside.skillcorner.match import convert_match, download_match
+from goalside.skillcorner.match import (
+    convert_match,
+    download_match,
+    scan_match_periods,
+    scan_match_players,
+)
 from goalside.skillcorner.phases_of_play import convert_phases_of_play, download_phases_of_play
+from goalside.skillcorner.pose import (
+    SAMPLE_MATCH_ID,
+    convert_pose,
+    download_pose_match,
+    download_pose_sample,
+    scan_pose,
+    scan_pose_frames,
+    scan_pose_players,
+)
 from goalside.skillcorner.schemas import (
     DYNAMIC_EVENTS,
     MATCH_PERIODS,
@@ -24,6 +39,9 @@ from goalside.skillcorner.schemas import (
     MATCH_PLAYERS,
     MATCHES,
     PHASES_OF_PLAY,
+    POSE,
+    POSE_FRAMES,
+    POSE_PLAYERS,
     TRACKING,
     TRACKING_FRAMES,
 )
@@ -229,3 +247,127 @@ def test_tracking_frames_lie_within_their_period(
         (pl.col("first") < pl.col("start_frame")) | (pl.col("last") > pl.col("end_frame"))
     )
     assert outside.height == 0
+
+
+# Body pose: the sample every run, the two full matches with --run-large.
+SAMPLE_COUNTS = {
+    "frames": 309,
+    "frames_without_period": 0,
+    "player_frames": 9_888,
+    "off_pitch_player_frames": 3_090,
+    "off_pitch_pose_rows": 0,
+    "pose_rows": 143_637,
+}
+# Joint observations in each archive, counted independently of the converter.
+POSE_ROWS = {1925299: 44_680_735, 1996435: 45_583_070}
+POSE_MATCH_IDS = [pytest.param(match_id, marks=pytest.mark.large) for match_id in sorted(POSE_ROWS)]
+
+
+@pytest.fixture(scope="module")
+def converted_sample(test_data_dir):
+    """Convert the pose sample into its own data directory, apart from match 1925299's tables."""
+    match_json = download_match(SAMPLE_MATCH_ID, test_data_dir)
+    sample = download_pose_sample(test_data_dir)
+    sample_dir = test_data_dir / "pose-sample"
+    convert_match(SAMPLE_MATCH_ID, sample_dir, source=match_json)
+    summary = convert_pose(SAMPLE_MATCH_ID, sample_dir, source=sample)
+    return sample_dir, summary
+
+
+def test_pose_sample_converts_and_validates(converted_sample):
+    sample_dir, summary = converted_sample
+    counted = {name: getattr(summary, name) for name in SAMPLE_COUNTS}
+    assert counted == SAMPLE_COUNTS
+    for schema in (POSE, POSE_FRAMES, POSE_PLAYERS):
+        assert match_problems(sample_dir, schema, SAMPLE_MATCH_ID) == []
+
+
+def test_pose_sample_players_and_joints(converted_sample):
+    sample_dir, _ = converted_sample
+    pose = scan_pose(sample_dir).collect()
+    players = scan_pose_players(sample_dir).collect()
+    lineup = scan_match_players(sample_dir).collect()["id"].to_list()
+    assert set(pose.group_by("frame", "player_id").len()["len"].to_list()) == {29}
+    assert set(players.group_by("frame").len()["len"].to_list()) == {22}
+    assert set(players["player_id"].to_list()) <= set(lineup)
+
+
+@pytest.fixture(scope="module", params=POSE_MATCH_IDS)
+def converted_pose(request, test_data_dir):
+    """Download (or find cached), verify and convert one full match's pose, about 600 MB."""
+    match_id = request.param
+    match_json = download_match(match_id, test_data_dir)
+    convert_match(match_id, test_data_dir, source=match_json)
+    tracking_partition = tables_dir(test_data_dir) / TRACKING.table / f"match_id={match_id}"
+    if not tracking_partition.exists():
+        download_tracking(match_id, test_data_dir)
+        convert_tracking(match_id, test_data_dir)
+    archive = download_pose_match(match_id, test_data_dir)
+    summary = convert_pose(match_id, test_data_dir, source=archive)
+    return match_id, summary
+
+
+POSE_SCHEMAS = (POSE, POSE_FRAMES, POSE_PLAYERS)
+
+
+@pytest.mark.parametrize("schema", POSE_SCHEMAS, ids=lambda schema: schema.name)
+def test_full_pose_validates(converted_pose, test_data_dir, schema):
+    match_id, _ = converted_pose
+    assert match_problems(test_data_dir, schema, match_id) == []
+
+
+def test_full_pose_counts(converted_pose):
+    """Joint rows kept and joint rows of off-pitch players add up to the published total."""
+    match_id, summary = converted_pose
+    assert summary.pose_rows + summary.off_pitch_pose_rows == POSE_ROWS[match_id]
+    assert summary.frames_without_period == 47
+
+
+def test_full_pose_frames_lie_within_their_period(converted_pose, test_data_dir):
+    match_id, _ = converted_pose
+    frames = scan_pose_frames(test_data_dir).filter(pl.col("match_id") == match_id)
+    ranges = frames.group_by("period").agg(
+        pl.col("frame").min().alias("first"), pl.col("frame").max().alias("last")
+    )
+    periods = scan_match_periods(test_data_dir).filter(pl.col("match_id") == match_id)
+    joined = ranges.join(periods, on="period").collect()
+    assert joined.height == 2
+    outside = joined.filter(
+        (pl.col("first") < pl.col("start_frame") * 2.5)
+        | (pl.col("last") > pl.col("end_frame") * 2.5 + 2)
+    )
+    assert outside.height == 0
+
+
+def test_full_pose_players_match_tracking_on_paired_frames(converted_pose, test_data_dir):
+    """Pose frames divisible by 5 pair exactly with a tracking frame, 2 pose frames per 5."""
+    match_id, _ = converted_pose
+    players = (
+        scan_pose_players(test_data_dir)
+        .filter((pl.col("match_id") == match_id) & (pl.col("frame") % 5 == 0))
+        .select("period", (pl.col("frame") * 2 // 5).alias("frame"), "player_id")
+    )
+    tracking = (
+        scan_tracking(test_data_dir)
+        .filter(pl.col("match_id") == match_id)
+        .select("period", "frame", "player_id")
+    )
+    tracked_frames = tracking.select("period", "frame").unique()
+    paired = players.join(tracked_frames, on=["period", "frame"])
+    only_in_pose = paired.join(tracking, on=["period", "frame", "player_id"], how="anti").collect()
+    only_in_tracking = tracking.join(paired, on=["period", "frame", "player_id"], how="anti")
+    only_in_tracking = only_in_tracking.join(
+        players.select("period", "frame").unique(), on=["period", "frame"]
+    ).collect()
+    assert only_in_pose.height == 0
+    assert only_in_tracking.height == 0
+
+
+def test_full_pose_window_reads_one_row_group(converted_pose, test_data_dir):
+    match_id, _ = converted_pose
+    path = partition_path(tables_dir(test_data_dir), POSE, match_id=match_id, period=1)
+    groups = row_groups(path)
+    first = groups[1]["min"]
+    last = first + 12
+    overlapping = [group for group in groups if group["min"] <= last and group["max"] >= first]
+    assert len(overlapping) == 1

@@ -679,3 +679,71 @@ TRACKING_FRAMES = _match_partitioned_schema(
     by_period=True,
 )
 register(TRACKING_FRAMES)
+
+POSE_SOURCE = (
+    "The column descriptions come from data/bodypose/README.md in the opendata repository "
+    "and from the values of the sample and the two full matches. Nested JSON keys are joined "
+    "with _. Pose frames are numbered at 25 fps, so pose frame = 2.5 × tracking frame."
+)
+
+POSE_COLUMNS = [
+    ("frame", INT, "Pose frame, at 25 fps."),
+    ("player_id", INT, "ID of the player, as match_players.id."),
+    ("joint", LABEL, "Name of the joint, one of the 29 the README lists, such as lShoulder; l and r are the player's own left and right."),
+    ("x", FLOAT, "x coordinate (m) of the joint, on the pitch."),
+    ("y", FLOAT, "y coordinate (m) of the joint, on the pitch."),
+    ("z", FLOAT, "Height (m) of the joint relative to the player's centroid, which is accurate for the player's pose and may not share a ground level with the pitch."),
+    ("p90_mae_cm", FLOAT, "Predicted error (cm): 90% of joint estimates lie within this radius of the true position, relative to the player's pose."),
+]
+
+POSE_FRAME_COLUMN_DESCRIPTIONS = {
+    "frame": "Pose frame, at 25 fps.",
+    "timestamp": "Match clock of the frame, to a hundredth of a second; the second period starts at 45:00.",
+}
+
+POSE_FRAMES_COLUMNS = [
+    (name, type_, POSE_FRAME_COLUMN_DESCRIPTIONS.get(name, description))
+    for name, type_, description in TRACKING_FRAMES_COLUMNS
+]
+
+POSE_PLAYERS_COLUMNS = [
+    ("frame", INT, "Pose frame, at 25 fps."),
+    ("player_id", INT, "ID of the player, as match_players.id."),
+    ("x", FLOAT, "x coordinate (m) of the player, interpolated to 25 fps; generated separately from tracking's x."),
+    ("y", FLOAT, "y coordinate (m) of the player, interpolated to 25 fps; generated separately from tracking's y."),
+    ("is_detected", BOOL, "Whether the player is detected in the video at the frame."),
+]
+
+POSE = _match_partitioned_schema(
+    "skillcorner.pose",
+    "One row per joint per player on the pitch per pose frame, for the players whose pose "
+    "SkillCorner resolved; a player whose joints are null at a frame has no rows. Joints the "
+    "file gives for squad players off the pitch, such as a substitute at the touchline before "
+    "coming on, are left out, using the same match_player_periods spans as pose_players. Pose "
+    "is given only for detected players, and pose and XY tracking are generated separately, so "
+    "the two can be slightly misaligned. " + POSE_SOURCE,
+    POSE_COLUMNS,
+    by_period=True,
+)
+register(POSE)
+
+POSE_FRAMES = _match_partitioned_schema(
+    "skillcorner.pose_frames",
+    "One row per pose frame within a period, with the match clock, the ball at 25 fps, "
+    "possession and the camera's view projected onto the pitch, in the same columns as "
+    "skillcorner.tracking_frames. " + POSE_SOURCE,
+    POSE_FRAMES_COLUMNS,
+    by_period=True,
+)
+register(POSE_FRAMES)
+
+POSE_PLAYERS = _match_partitioned_schema(
+    "skillcorner.pose_players",
+    "One row per player on the pitch per pose frame, with the position and detection the pose "
+    "file gives. The pose file also lists squad players while they are off the pitch; the "
+    "converter keeps a player at pose frames 2.5 × start_frame up to 2.5 × (end_frame + 1) of "
+    "their match_player_periods rows. " + POSE_SOURCE,
+    POSE_PLAYERS_COLUMNS,
+    by_period=True,
+)
+register(POSE_PLAYERS)
