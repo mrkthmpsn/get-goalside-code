@@ -3,8 +3,11 @@
 A pose array is shaped ``(..., 29, 3)``, with joints in ``skeleton.JOINTS``
 order and ``x``, ``y``, ``z`` in pitch metres. In the facing frame a pose is
 centred on its ``midHip`` in ``x`` and ``y`` and rotated about the vertical so
-the player faces +x, which puts the player's left at +y; ``z`` is unchanged.
+the player faces the positive x direction, which puts the player's left at
+positive y; ``z`` is unchanged.
 ``joint_arrays`` builds these arrays from ``skillcorner.pose`` rows.
+``angle_between`` gives the turn between two headings, such as between the way
+a player faces and the way they move.
 """
 
 from typing import Literal, NamedTuple
@@ -27,6 +30,13 @@ MIRROR_INDEX = np.array(
 )
 
 KEY_COLUMNS = ("match_id", "period", "frame", "player_id")
+
+# The left and right joints whose line gives each reference's heading.
+REFERENCE_JOINTS = {
+    "hips": ("lHip", "rHip"),
+    "shoulders": ("lShoulder", "rShoulder"),
+    "head": ("lEar", "rEar"),
+}
 
 
 class JointArrays(NamedTuple):
@@ -71,30 +81,50 @@ def joint_arrays(pose: pl.DataFrame | pl.LazyFrame) -> JointArrays:
 
 
 def facing_angle(
-    points: np.ndarray, reference: Literal["hips", "shoulders"] = "hips"
+    points: np.ndarray, reference: Literal["hips", "shoulders", "head"] = "hips"
 ) -> np.ndarray:
-    """Get the heading a player faces, from the line across their hips or shoulders.
+    """Get the heading a player's hips, shoulders or head face, from the line across them.
 
-    The left-to-right hip (or shoulder) line is turned +90°, as in SkillCorner's
+    The line from the left joint to the right one (hips, shoulders, or ears for
+    the head) is turned 90° anticlockwise, as in SkillCorner's
     ``pose_orientation.py``.
 
     Args:
         points: Poses shaped ``(..., 29, 3)``.
-        reference: The joints the heading comes from, ``"hips"`` or ``"shoulders"``.
+        reference: The body part the heading comes from: ``"hips"``,
+            ``"shoulders"`` or ``"head"``.
 
     Returns:
-        Angles in radians from +x in the pitch's x–y plane, shaped ``(...)``.
+        Angles in radians from the positive x direction in the pitch's x–y
+        plane, shaped ``(...)``.
     """
-    if reference == "hips":
-        left, right = JOINT_INDEX["lHip"], JOINT_INDEX["rHip"]
-    else:
-        left, right = JOINT_INDEX["lShoulder"], JOINT_INDEX["rShoulder"]
+    left_joint, right_joint = REFERENCE_JOINTS[reference]
+    left, right = JOINT_INDEX[left_joint], JOINT_INDEX[right_joint]
     across = points[..., right, :2] - points[..., left, :2]
     return np.arctan2(across[..., 0], -across[..., 1])
 
 
+def angle_between(heading, reference):
+    """Get the turn from ``reference`` to ``heading``, from −π up to π.
+
+    Positive turns are anticlockwise seen from above, which is towards the
+    player's own left when ``reference`` is the way they face. The arguments
+    can be floats, NumPy arrays, or Polars expressions or Series, so it works
+    inside ``with_columns``.
+
+    Args:
+        heading: Angles in radians from the positive x direction, such as
+            ``direction`` from ``with_movement``.
+        reference: Angles in radians to measure from, such as from ``facing_angle``.
+
+    Returns:
+        ``heading − reference`` in radians, wrapped to [−π, π), of the arguments' type.
+    """
+    return (heading - reference + np.pi) % (2 * np.pi) - np.pi
+
+
 def to_facing_frame(points: np.ndarray, origin: np.ndarray, angle: np.ndarray) -> np.ndarray:
-    """Move poses so ``origin`` is at (0, 0), then rotate them about z so ``angle`` points along +x.
+    """Move poses so ``origin`` is at (0, 0), then rotate them about z so ``angle`` points along positive x.
 
     Args:
         points: Poses shaped ``(..., 29, 3)``.
@@ -118,7 +148,7 @@ def to_facing_frame(points: np.ndarray, origin: np.ndarray, angle: np.ndarray) -
 def mirror(points: np.ndarray) -> np.ndarray:
     """Mirror poses in the facing frame, negating y and swapping every left and right joint.
 
-    A left-footed pass becomes the equivalent right-footed one, still facing +x.
+    A left-footed pass becomes the equivalent right-footed one, still facing positive x.
 
     Args:
         points: Poses in the facing frame, shaped ``(..., 29, 3)``.

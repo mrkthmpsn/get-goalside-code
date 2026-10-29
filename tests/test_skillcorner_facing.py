@@ -6,6 +6,7 @@ import polars as pl
 from goalside.skillcorner.facing import (
     JOINT_INDEX,
     MIRROR_INDEX,
+    angle_between,
     facing_angle,
     joint_arrays,
     mirror,
@@ -18,7 +19,7 @@ MID_HIP = JOINT_INDEX["midHip"]
 
 
 def pose_facing(heading_degrees, at=(10.0, 5.0)):
-    """A pose facing ``heading_degrees`` from +x, its left joints on its left.
+    """A pose facing ``heading_degrees`` from the positive x direction, its left joints on its left.
 
     Each left joint sits level with its right partner, so the hip and shoulder lines are square.
     """
@@ -46,9 +47,36 @@ def test_pose_facing_north_is_rotated_to_face_plus_x():
     assert np.allclose(facing[:, 2], points[:, 2])
 
 
-def test_shoulder_and_hip_references_agree_on_a_square_pose():
+def test_hip_shoulder_and_head_references_agree_on_a_square_pose():
     points = pose_facing(30)
     assert np.isclose(facing_angle(points, "hips"), facing_angle(points, "shoulders"))
+    assert np.isclose(facing_angle(points, "hips"), facing_angle(points, "head"))
+
+
+def test_a_turned_head_faces_its_own_way():
+    points = pose_facing(0)
+    turned = pose_facing(60)
+    for ear in ("lEar", "rEar"):
+        points[JOINT_INDEX[ear]] = turned[JOINT_INDEX[ear]]
+    assert np.isclose(facing_angle(points, "hips"), 0)
+    assert np.isclose(facing_angle(points, "head"), np.radians(60))
+
+
+def test_angle_between_wraps_across_the_backwards_direction():
+    assert np.isclose(angle_between(-3.0, 3.0), 2 * np.pi - 6.0)
+    assert np.isclose(angle_between(3.0, -3.0), 6.0 - 2 * np.pi)
+    assert np.isclose(angle_between(0.1, -0.1), 0.2)
+    assert np.isclose(angle_between(np.pi, 0.0), -np.pi)
+
+
+def test_angle_between_works_on_arrays_and_polars_columns():
+    headings = np.array([-3.0, 0.5, 2.0])
+    references = np.array([3.0, -0.5, -2.0])
+    expected = np.array([2 * np.pi - 6.0, 1.0, 4.0 - 2 * np.pi])
+    assert np.allclose(angle_between(headings, references), expected)
+    table = pl.DataFrame({"heading": headings, "reference": references})
+    turned = table.select(turn=angle_between(pl.col("heading"), pl.col("reference")))
+    assert np.allclose(turned["turn"].to_numpy(), expected)
 
 
 def test_mirroring_twice_returns_the_input():
