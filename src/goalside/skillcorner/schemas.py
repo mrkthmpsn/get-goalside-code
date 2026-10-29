@@ -455,8 +455,9 @@ DYNAMIC_EVENTS = _match_partitioned_schema(
     "Events CSV Specifications (2025-02-16), except for the 29 columns marked as "
     "absent from it, which are described from their names and published values. "
     "Frames are tracking frames at 10 fps. x and y are in metres from the centre of "
-    "the pitch, in the event team's direction of attack towards +x, so on rows whose "
-    "attacking_side is right_to_left both are negated relative to tracking.",
+    "the pitch, x along its length, given as if the event's team attacks towards "
+    "positive x, so on rows whose attacking_side is right_to_left both are negated "
+    "relative to tracking.",
     DYNAMIC_EVENTS_COLUMNS,
 )
 register(DYNAMIC_EVENTS)
@@ -467,8 +468,8 @@ PHASES_OF_PLAY = _match_partitioned_schema(
     "and of the team out of possession. Column descriptions come from SkillCorner's "
     "Phases of Play CSV Specifications (2025-02-16). Frames are tracking frames at "
     "10 fps; some frames of a period fall between phases. x and y are in metres "
-    "from the centre of the pitch, in the direction of attack of the team in "
-    "possession towards +x.",
+    "from the centre of the pitch, x along its length, given as if the team in "
+    "possession attacks towards positive x.",
     PHASES_OF_PLAY_COLUMNS,
 )
 register(PHASES_OF_PLAY)

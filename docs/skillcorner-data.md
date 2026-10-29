@@ -15,7 +15,7 @@ The 20 matches came out as two releases of 10, produced at different times. In 1
 
 ## Event and phase positions against tracking
 
-Dynamic events and phases of play give `x` and `y` with the acting team attacking towards +x, and `goalside.skillcorner.frames.to_pitch_frame` converts them into tracking's frame. Once converted, the event player's `x_start`/`y_start` equals their tracking position at `frame_start` in the release with `sequences`, a median distance of 0.000 m. In the release without, the median is 0.14 to 0.27 m per match, and phases of play's `x_start`/`y_start` lie a median of up to 0.31 m from tracking's ball. Those events appear to have been computed from a different version of the tracking than the one published.
+Dynamic events and phases of play give `x` and `y` as if the acting team always attacks towards positive x, along the length of the pitch, and `goalside.skillcorner.frames.to_pitch_frame` converts them into tracking's frame. Once converted, the event player's `x_start`/`y_start` equals their tracking position at `frame_start` in the release with `sequences`, a median distance of 0.000 m. In the release without, the median is 0.14 to 0.27 m per match, and phases of play's `x_start`/`y_start` lie a median of up to 0.31 m from tracking's ball. Those events appear to have been computed from a different version of the tracking than the one published.
 
 **For the tables:** a join between events and tracking by position, such as finding the nearest player to an event, needs a tolerance of about half a metre in the second release, and any measure of how closely events and tracking agree differs between the releases.
 

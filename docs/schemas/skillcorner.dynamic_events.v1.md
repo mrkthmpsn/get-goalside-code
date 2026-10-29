@@ -1,6 +1,6 @@
 ## skillcorner.dynamic_events v1
 
-One row per dynamic event: player possessions, passing options, off-ball runs and on-ball engagements. Column descriptions come from SkillCorner's Dynamic Events CSV Specifications (2025-02-16), except for the 29 columns marked as absent from it, which are described from their names and published values. Frames are tracking frames at 10 fps. x and y are in metres from the centre of the pitch, in the event team's direction of attack towards +x, so on rows whose attacking_side is right_to_left both are negated relative to tracking.
+One row per dynamic event: player possessions, passing options, off-ball runs and on-ball engagements. Column descriptions come from SkillCorner's Dynamic Events CSV Specifications (2025-02-16), except for the 29 columns marked as absent from it, which are described from their names and published values. Frames are tracking frames at 10 fps. x and y are in metres from the centre of the pitch, x along its length, given as if the event's team attacks towards positive x, so on rows whose attacking_side is right_to_left both are negated relative to tracking.
 
 | Column | Type | Description |
 | --- | --- | --- |

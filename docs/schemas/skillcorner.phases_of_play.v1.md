@@ -1,6 +1,6 @@
 ## skillcorner.phases_of_play v1
 
-One row per phase of play, giving the phase types of the team in possession and of the team out of possession. Column descriptions come from SkillCorner's Phases of Play CSV Specifications (2025-02-16). Frames are tracking frames at 10 fps; some frames of a period fall between phases. x and y are in metres from the centre of the pitch, in the direction of attack of the team in possession towards +x.
+One row per phase of play, giving the phase types of the team in possession and of the team out of possession. Column descriptions come from SkillCorner's Phases of Play CSV Specifications (2025-02-16). Frames are tracking frames at 10 fps; some frames of a period fall between phases. x and y are in metres from the centre of the pitch, x along its length, given as if the team in possession attacks towards positive x.
 
 | Column | Type | Description |
 | --- | --- | --- |

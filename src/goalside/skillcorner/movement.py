@@ -11,7 +11,7 @@ metres) at nearby tracking frames, as published, with Δt = 1 / ``TRACKING_FPS``
   0.22 m/s², against 0.89 m/s² over one frame either side.
 - ``speed = |v|``, in m/s; × 3.6 gives km/h, the unit of the dynamic events'
   ``speed_avg``, which is this speed averaged over the player's detected frames.
-- ``direction = atan2(v_y, v_x)``, in radians from +x in (−π, π], the
+- ``direction = atan2(v_y, v_x)``, in radians from the positive x direction in (−π, π], the
   convention of ``facing.facing_angle``.
 - ``acceleration = v · a / |v|``, in m/s²: the rate of change of speed,
   negative when the player slows down, and 0 on a circle run at constant speed.
