@@ -18,7 +18,7 @@ try:
     from matplotlib.animation import FuncAnimation
     from matplotlib.axes import Axes
     from matplotlib.collections import PathCollection
-    from matplotlib.colors import to_rgb
+    from matplotlib.colors import to_rgb, to_rgba
     from matplotlib.figure import Figure
     from matplotlib.lines import Line2D
     from matplotlib.text import Text
@@ -38,6 +38,7 @@ BALL_COLOUR = "#0b0b0b"
 EVENT_COLOUR = "#1b211d"
 DEFAULT_SHIRT = "#9a9a96"
 DEFAULT_NUMBER = "#ffffff"
+PALE_SHIRT_NUMBER = "#1b211d"
 TEXT_SECONDARY = "#52514e"
 GRID_COLOUR = "#e4e3df"
 
@@ -46,8 +47,13 @@ GRID_COLOUR = "#e4e3df"
 BALL_RADIUS_M = 3.0
 # Half-width of a snapshot's axes around the body, before the ball is added.
 BODY_HALF_WIDTH_M = 1.0
+# Space between a snapshot's furthest point and the edge of its axes, so a
+# point at the extreme, such as the ball, is drawn whole.
+SNAPSHOT_MARGIN_M = 0.2
 
 PLAYER_SIZE = 140
+# Opacity of an estimated player's shirt colour, so detected players stand out whatever the kit.
+ESTIMATED_ALPHA = 0.35
 BALL_SIZE = 45
 
 
@@ -87,13 +93,13 @@ def plot_snapshot(
             notes.append(f"ball {distance:.1f} m away, not drawn")
 
     points = list(positions.values()) + ([ball_drawn] if ball_drawn else [])
-    half_width = max(
-        BODY_HALF_WIDTH_M,
+    furthest = max(
         *(abs(point[0] - centre_x) for point in points),
         *(abs(point[1] - centre_y) for point in points),
     )
-    top = max(2.0, *(point[2] for point in points))
-    bottom = min(0.0, *(point[2] for point in points))
+    half_width = max(BODY_HALF_WIDTH_M, furthest + SNAPSHOT_MARGIN_M)
+    top = max(2.0, max(point[2] for point in points) + SNAPSHOT_MARGIN_M)
+    bottom = min(0.0, min(point[2] for point in points) - SNAPSHOT_MARGIN_M)
     limits = {
         "x": (centre_x - half_width, centre_x + half_width),
         "y": (centre_y - half_width, centre_y + half_width),
@@ -283,7 +289,8 @@ def player_styles(match: dict[str, Any], match_players: pl.DataFrame) -> dict[in
     kits = {}
     for side in ("home", "away"):
         shirt = match[f"{side}_team_kit_jersey_color"] or DEFAULT_SHIRT
-        number_colour = match[f"{side}_team_kit_number_color"] or DEFAULT_NUMBER
+        default_number = PALE_SHIRT_NUMBER if _is_pale(shirt) else DEFAULT_NUMBER
+        number_colour = match[f"{side}_team_kit_number_color"] or default_number
         kits[match[f"{side}_team_id"]] = (shirt, number_colour)
     styles = {}
     for player in match_players.select("id", "team_id", "number").iter_rows(named=True):
@@ -303,8 +310,9 @@ def plot_tracking_frame(
 
     Detected players are filled with their shirt colour and edged in their
     number colour. Players whose position SkillCorner estimated
-    (``is_detected`` false) are drawn hollow, ringed in their shirt colour, or
-    in their number colour where the shirt is white or pale.
+    (``is_detected`` false) are drawn faded, their shirt colour at 35%
+    opacity, with a dashed edge in their shirt colour, or in their number
+    colour where the shirt is white or pale.
 
     Args:
         axes: The axes to draw on, such as an mplsoccer SkillCorner pitch.
@@ -321,7 +329,8 @@ def plot_tracking_frame(
     marker_layout = _player_markers(players, styles)
     player_markers = axes.scatter(
         marker_layout.x, marker_layout.y, s=PLAYER_SIZE,
-        facecolors=marker_layout.faces, edgecolors=marker_layout.edges, linewidths=1.6, zorder=3,
+        facecolors=marker_layout.faces, edgecolors=marker_layout.edges,
+        linestyles=marker_layout.edge_styles or "solid", linewidths=1.6, zorder=3,
     )
     ball_offsets = _ball_offsets(ball)
     ball_marker = axes.scatter(
@@ -427,6 +436,7 @@ def animate_tracking(
         artists.players.set_offsets(offsets)
         artists.players.set_facecolors(marker_layout.faces)
         artists.players.set_edgecolors(marker_layout.edges)
+        artists.players.set_linestyles(marker_layout.edge_styles or "solid")
         ball_offsets = _ball_offsets((row["ball_data_x"], row["ball_data_y"]))
         artists.ball.set_offsets(ball_offsets)
         for text in artists.numbers:
@@ -447,30 +457,33 @@ class _MarkerLayout(NamedTuple):
 
     x: np.ndarray
     y: np.ndarray
-    faces: list[str]
+    faces: list[tuple[float, float, float, float]]
     edges: list[str]
+    edge_styles: list[str]
     labels: list[tuple[float, float, str, str]]
 
 
 def _player_markers(players: pl.DataFrame, styles: dict[int, PlayerStyle]) -> _MarkerLayout:
-    """Work out each player's marker position, fill and edge, and their number's place and colour."""
+    """Work out each player's marker position, fill, edge and edge style, and their number's place and colour."""
     fallback = PlayerStyle(0, DEFAULT_SHIRT, DEFAULT_NUMBER, None)
-    x_positions, y_positions, faces, edges, labels = [], [], [], [], []
+    x_positions, y_positions, faces, edges, edge_styles, labels = [], [], [], [], [], []
     for row in players.select("player_id", "x", "y", "is_detected").iter_rows(named=True):
         style = styles.get(row["player_id"], fallback)
         detected = bool(row["is_detected"])
-        # A hollow marker in a white or pale shirt colour would vanish on a light pitch.
+        # A faded marker edged in a white or pale shirt colour would vanish on a light pitch.
         ring = style.number_colour if _is_pale(style.shirt) else style.shirt
         x_positions.append(row["x"])
         y_positions.append(row["y"])
-        faces.append(style.shirt if detected else "none")
+        fill = to_rgba(style.shirt, 1.0 if detected else ESTIMATED_ALPHA)
+        faces.append(fill)
         edges.append(style.number_colour if detected else ring)
+        edge_styles.append("solid" if detected else "dashed")
         if style.number is not None:
             text_colour = style.number_colour if detected else ring
             labels.append((row["x"], row["y"], str(style.number), text_colour))
     x = np.array(x_positions, dtype=float)
     y = np.array(y_positions, dtype=float)
-    return _MarkerLayout(x, y, faces, edges, labels)
+    return _MarkerLayout(x, y, faces, edges, edge_styles, labels)
 
 
 def _is_pale(colour: str) -> bool:

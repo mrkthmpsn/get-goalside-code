@@ -50,6 +50,15 @@ def test_snapshot_has_three_panels_with_one_line_per_bone():
     assert len(axes_3d.lines) == len(axes_xz.lines) == len(axes_yz.lines) == len(BONES)
 
 
+def test_snapshot_axes_leave_room_around_a_ball_at_the_edge():
+    pose = standing_pose()
+    centre_y = pose["y"].mean()
+    figure = plot_snapshot(pose, ball=(10.0, centre_y - 2.0, 0.11))
+    axes_3d, axes_xz, axes_yz = figure.axes
+    low, high = axes_yz.get_xlim()
+    assert low < centre_y - 2.0 < high and centre_y - 2.0 - low >= 0.2 - 1e-9
+
+
 def test_snapshot_notes_a_far_ball_instead_of_drawing_it():
     figure = plot_snapshot(standing_pose(), ball=(30.0, 5.0, 0.11), title="test")
     assert "ball 20.0 m away, not drawn" in figure.get_suptitle()
@@ -92,7 +101,7 @@ def test_player_styles_take_each_teams_kit():
     styles = player_styles(MATCH, MATCH_PLAYERS)
     assert styles[10].shirt == "#ff8000"
     assert styles[20].shirt == "#ffffff"
-    assert styles[20].number_colour == "#ffffff"  # the away kit publishes no number colour
+    assert styles[20].number_colour == "#1b211d"  # no number colour published, so dark on a white shirt
     assert styles[30].number is None
 
 
@@ -109,9 +118,11 @@ def test_tracking_frame_draws_a_marker_per_player_hollow_when_estimated():
     artists = plot_tracking_frame(axes, frame_rows(), styles, ball=(1.0, 2.0))
     assert artists.players.get_offsets().shape == (3, 2)
     faces = artists.players.get_facecolors()
-    assert faces[1][3] == 0  # the estimated player's fill is transparent
+    assert faces[0][3] == 1 and np.isclose(faces[1][3], 0.35)  # the estimated player is faded
     ring = artists.players.get_edgecolors()[1][:3]
-    assert np.allclose(ring, matplotlib.colors.to_rgb("#ffffff"))  # white shirt, so the number colour
+    assert np.allclose(ring, matplotlib.colors.to_rgb("#1b211d"))  # white shirt, so the number colour
+    dashes = [style[1] for style in artists.players.get_linestyles()]
+    assert dashes[0] is None and dashes[1] is not None  # only the estimated player's edge is dashed
     assert artists.ball.get_offsets().tolist() == [[1.0, 2.0]]
     assert [text.get_text() for text in artists.numbers] == ["7", "9"]
 
