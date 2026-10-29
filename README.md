@@ -4,11 +4,11 @@
 
 ## Status
 
-The package is pre-release (`0.1.0.dev0`) and is not on PyPI yet. The first release, 0.1.0, will include the SkillCorner loaders, table schemas and frame functions; so far it loads SkillCorner's dynamic events, phases of play, match information, tracking and body pose, and the API may change.
+0.1.0 is the first release. It loads SkillCorner's open data for 20 A-League matches (dynamic events, phases of play, match information, tracking, and body pose for two matches) into eleven table schemas, each at version 1, with functions for frames, coordinates, body orientation and movement, and plotting. Before 1.0, a minor release may change the Python API; a table's columns, types and meanings change only by adding a new schema version, listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Installing
 
-Until it is on PyPI, install from a clone of this repository with [uv](https://docs.astral.sh/uv/), a Python package and project manager, using Python 3.12 or later. From the clone's root folder:
+`goalside` needs Python 3.12 or later. Install it from a clone of this repository with [uv](https://docs.astral.sh/uv/), a Python package and project manager. From the clone's root folder:
 
 ```bash
 uv sync

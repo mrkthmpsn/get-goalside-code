@@ -7,6 +7,16 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Mark Thompson" }]
+keywords = ["football", "soccer", "sports analytics", "tracking data", "body pose", "skillcorner", "parquet"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
 dependencies = [
     "numpy>=2.5.4",
     "orjson>=3.13.0",
