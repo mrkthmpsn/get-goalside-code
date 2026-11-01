@@ -5,7 +5,7 @@ These recipes draw match 1925299's tracking on a pitch, as one moment and as an 
 
 ## Positions at a pass
 
-A pass is played at the `frame_end` of the player possession it ends, so the players' positions at the pass are the rows of `skillcorner.tracking` at that frame. This recipe draws A. Burke-Gilroy's pass to K. Jelacic, event `8_111`. Dynamic events give coordinates as if the acting team always attacks towards positive x, so for a team attacking the other way both coordinates are negated relative to tracking, which uses one set of coordinates for the whole match. `to_pitch_frame` negates them back on those rows, after which the pass arrow lines up with the tracked players.
+A pass is played at the `frame_end` of the player possession it ends, so the players' positions at the pass are the rows of `skillcorner.tracking` at that frame. This recipe draws A. Burke-Gilroy's pass to K. Jelacic, event `8_111`. The Dynamic Events data give coordinates as if the acting team always attacks towards positive x, so for a team attacking the other way both coordinates are negated relative to tracking, which uses one set of coordinates for the whole match. The `to_pitch_frame` function negates them back on those rows, after which the pass arrow lines up with the tracked players.
 
 ```python
 import polars as pl
@@ -52,7 +52,7 @@ The arrow runs from the passer at the end of his possession (`x_end`, `y_end`) t
 
 ## An animated clip
 
-`animate_tracking` steps through a run of `tracking_frames` rows, moving each player and the ball to that frame's positions and labelling the frame with its period, match clock and frame number. This recipe animates the 51 frames up to J. Brazete's shot, event `8_871`, which are the last five seconds of play before it, and saves them as a GIF.
+The `animate_tracking` function steps through a run of `tracking_frames` rows, moving each player and the ball to that frame's positions and labelling the frame with its period, match clock and frame number. This recipe animates the 51 frames up to J. Brazete's shot, event `8_871`, which are the last five seconds of play before it, and saves them as a GIF.
 
 ```python
 import polars as pl

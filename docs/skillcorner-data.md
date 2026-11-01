@@ -1,6 +1,6 @@
 # Notes on SkillCorner's open data
 
-Properties of the files in SkillCorner's [`opendata`](https://github.com/SkillCorner/opendata) repository that bear on using the `skillcorner.*` tables, each with what it means for an analysis. Figures come from the 20 matches in `data/matches/` and the two body pose matches, as published in October 2026.
+Properties of the files in SkillCorner's [`opendata`](https://github.com/SkillCorner/opendata) repository that change what an analysis of the `skillcorner.*` tables finds, each with what it means for an analysis. Figures come from the 20 matches in `data/matches/` and the two body pose matches, as published in October 2026.
 
 ## Two releases of 10 matches
 
@@ -15,20 +15,20 @@ The 20 matches came out as two releases of 10, produced at different times. In 1
 
 ## Event and phase positions against tracking
 
-Dynamic events and phases of play give `x` and `y` as if the acting team always attacks towards positive x, along the length of the pitch, and `goalside.skillcorner.frames.to_pitch_frame` converts them into tracking's frame. Once converted, the event player's `x_start`/`y_start` equals their tracking position at `frame_start` in the release with `sequences`, a median distance of 0.000 m. In the release without, the median is 0.14 to 0.27 m per match, and phases of play's `x_start`/`y_start` lie a median of up to 0.31 m from tracking's ball. Those events appear to have been computed from a different version of the tracking than the one published.
+The Dynamic Events and phases of play data give `x` and `y` as if the acting team always attacks towards positive x, along the length of the pitch, and the `to_pitch_frame` function in `goalside.skillcorner.frames` converts them into tracking's frame. Once converted, the event player's `x_start`/`y_start` equals their tracking position at `frame_start` in the release with `sequences`, a median distance of 0.000 m. In the release without, the median is 0.14 to 0.27 m per match, and phases of play's `x_start`/`y_start` lie a median of up to 0.31 m from tracking's ball. Those events appear to have been computed from a different version of the tracking than the one published.
 
 **For the tables:** a join between events and tracking by position, such as finding the nearest player to an event, needs a tolerance of about half a metre in the second release, and any measure of how closely events and tracking agree differs between the releases.
 
 ## Tracking positions are rounded to 1 cm
 
-Every tracking `x` and `y` lies on a whole centimetre, and the positions are otherwise smooth from frame to frame: in 1925299 and 1996435 the second difference `(p(f + 1) − 2p(f) + p(f − 1)) / (0.1 s)²` has a median length of 1.41 m/s², of which the rounding alone produces 0.89 m/s², and exceeds 10 m/s² in 0.02–0.03% of player-frames. Extrapolated positions are as smooth, with no jump where `is_detected` switches. The dynamic events' `speed_avg` (km/h) is the central-difference speed `|p(f + 1) − p(f − 1)| / 0.2 s` averaged over the player's detected frames from `frame_start` (`frame_physical_start` on on-ball engagements) to `frame_end`: the median difference per match is 0.003 km/h in the release with `sequences` and 0.12–0.27 km/h in the other.
+Every tracking `x` and `y` lies on a whole centimetre, and the positions are otherwise smooth from frame to frame. In every one of the 20 matches, the second difference `(p(f + 1) − 2p(f) + p(f − 1)) / (0.1 s)²`, an estimate of acceleration from three positions a frame apart, has a median length of 1.41 m/s² for detected positions, little more than the 0.89 m/s² that rounding alone gives a player moving at a steady velocity, and it exceeds 10 m/s² in 0.047% of player-frames across the 20 (0.022–0.087% by match). Extrapolated positions are smoother still, with a median of 1.00 m/s², and there is no jump where `is_detected` switches. The Dynamic Events data's `speed_avg` (km/h) is the central-difference speed `|p(f + 1) − p(f − 1)| / 0.2 s` averaged over the player's detected frames from `frame_start` (`frame_physical_start` on on-ball engagements) to `frame_end`: the median difference per match is 0.003 km/h in the release with `sequences` and 0.12–0.27 km/h in the other.
 
-**For the tables:** an acceleration over one frame either side is mostly rounding in an ordinary frame, so `goalside.skillcorner.movement` takes its acceleration over two frames either side, where the rounding gives a median of 0.22 m/s² against 1.03 m/s² measured.
+**For the tables:** an acceleration over one frame either side is close to what rounding alone produces in an ordinary frame, so the `goalside.skillcorner.movement` module takes its acceleration over two frames either side, where rounding alone gives a median of 0.22 m/s² against 1.06 m/s² measured across the 20 matches.
 
 ## Match 1953632
 
-- M. Ghossaini (Melbourne City, number 50, on from 01:26:57) is `id` 972981 in `match.json` and in tracking, and `player_id` 973077 in all 35 of his dynamic events. In the other 19 matches every event player is in the lineup.
-- `match.json`'s `status` is `not_started`, although the match was played and has 4,776 dynamic events.
+- M. Ghossaini (Melbourne City, number 50, on from 01:26:57) is `id` 972981 in `match.json` and in tracking, and `player_id` 973077 in all 35 of his Dynamic Events records. In the other 19 matches every event player is in the lineup.
+- `match.json`'s `status` is `not_started`, although the match was played and has 4,776 Dynamic Events records.
 
 **For the tables:** joining `skillcorner.dynamic_events` to `skillcorner.match_players` or `skillcorner.tracking` on `player_id` drops his 35 events, and filtering `skillcorner.matches` on `status == "closed"` drops the match.
 
@@ -46,7 +46,7 @@ Tracking and pose files number every frame from 0, including those before kick-o
 
 ## Documentation SkillCorner publishes
 
-- **Dynamic events** follow the *Dynamic Events CSV Specifications* (2025-02-16), except for 29 columns that document leaves out:
+- **The Dynamic Events data** follow the *Dynamic Events CSV Specifications* (2025-02-16), except for 29 columns that document leaves out:
   - the five-level ratings `reception_difficulty_start`, `time_to_impact_start`/`_end`, `space_constraint_start`, `passing_option_ease_start`/`_end` and `overall_pressure_start`/`_end`, with their `_id` columns;
   - `n_opponents_ahead_player_in_possession_pass_moment`;
   - twelve expected possession value (`*_epv_*`) columns.

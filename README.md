@@ -4,7 +4,7 @@
 
 ## Status
 
-0.1.0 is the first release. It loads SkillCorner's open data for 20 A-League matches (dynamic events, phases of play, match information, tracking, and body pose for two matches) into eleven table schemas, each at version 1, with functions for frames, coordinates, body orientation and movement, and plotting. Before 1.0, a minor release may change the Python API; a table's columns, types and meanings change only by adding a new schema version, listed in [CHANGELOG.md](CHANGELOG.md).
+`goalside v0.1.0` is the first release. It loads SkillCorner's open data for 20 A-League matches (the Dynamic Events data, phases of play, match information, tracking, and body pose for two matches) into eleven table schemas, each at version 1, with functions for frames, coordinates, body orientation and movement, and plotting. Before 1.0, a minor release may change the Python API; a table's columns, types and meanings change only by adding a new schema version, listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Installing
 
@@ -18,7 +18,7 @@ uv sync
 
 ## The data directory
 
-The loaders download each provider's files into a data directory and write the converted tables beside them, and the repository holds code only. `goalside.data_dir()` returns that directory, which is, in order of precedence:
+The loaders download each provider's files into a data directory and write the converted tables beside them, and the repository holds code only. The `goalside.data_dir()` function returns that directory, which is, in order of precedence:
 
 1. a path passed to it, as `goalside.data_dir("path/to/data")`;
 2. the `GOALSIDE_DATA_DIR` environment variable, if set and not empty;
@@ -28,7 +28,7 @@ Because of the last step, running from two different working directories downloa
 
 ## Quick start
 
-Load one match's information and dynamic events, check them against their schema versions, and list the match's shots with the shooters' shirt numbers:
+Load one match's information and Dynamic Events data, check them against their schema versions, and list the match's shots with the shooters' shirt numbers:
 
 ```python
 import polars as pl
@@ -65,19 +65,39 @@ shots = (
 print(shots)
 ```
 
-The files download into the data directory, the tables are written beside them, and `validate()` raises if a table breaks its schema. [docs/recipes/](docs/recipes/README.md) has worked recipes, from joining the tables to sprints, team shape, body pose and animated clips.
+The files download into the data directory, the tables are written beside them, and the `validate()` function raises if a table breaks its schema. [docs/recipes/](docs/recipes/README.md) has worked recipes, from joining the tables to sprints, team shape, body pose and animated clips.
 
 ## SkillCorner open data
 
-Each data type has a download, a convert and a scan function, and the download is skipped when the file is already in the data directory. `goalside.skillcorner.dynamic_events` and `goalside.skillcorner.phases_of_play` load the two CSVs. `goalside.skillcorner.match` converts a match's `match.json` into four tables with `download_match` and `convert_match`: `skillcorner.matches` (score, teams, pitch size), `skillcorner.match_periods` (each period's frames and the home team's direction of attack), `skillcorner.match_players` (the squad) and `skillcorner.match_player_periods` (each player's time in each period), with a scan function for each. `goalside.skillcorner.tracking` downloads a match's tracking (about 90–100 MB, from GitHub's LFS host) and streams it into `skillcorner.tracking`, one row per player per frame at 10 fps, and `skillcorner.tracking_frames`, one row per frame with the ball and possession, both partitioned by period. `goalside.skillcorner.pose` downloads the 309-frame body pose sample or a full match's archive (about 600 MB, from Hugging Face, checked against SkillCorner's manifest) and converts it, once the match's `match.json` is converted, into `skillcorner.pose` (one row per joint at 25 fps), `skillcorner.pose_frames` and `skillcorner.pose_players`, holding the players on the pitch. The converted tables are in `data/skillcorner/tables/`, and their columns are documented in [docs/schemas/](docs/schemas/), one page per schema version. [docs/skillcorner-data.md](docs/skillcorner-data.md) lists properties of SkillCorner's published data that bear on using the tables, such as the two releases of 10 matches. To convert a file from a local clone of SkillCorner's `opendata` repository, pass its path as `source`, as in `convert_dynamic_events(1925299, source="opendata/data/matches/1925299/1925299_dynamic_events.csv")`.
+Each data type has a download, a convert and a scan function, and the download is skipped when the file is already in the data directory. 
+
+The `goalside.skillcorner.dynamic_events` and `goalside.skillcorner.phases_of_play` modules load the two CSVs, SkillCorner's Dynamic Events data and phases of play. The `goalside.skillcorner.match` module converts a match's `match.json` into four tables through its `download_match` and `convert_match` functions: 
+- `skillcorner.matches` (score, teams, pitch size), 
+- `skillcorner.match_periods` (each period's frames and the home team's direction of attack), 
+- `skillcorner.match_players` (the squad), 
+- `skillcorner.match_player_periods` (each player's time in each period).
+
+Each of the four has a scan function.
+
+The `goalside.skillcorner.tracking` module downloads a match's tracking (about 90–100 MB, from GitHub's LFS host) and streams it into `skillcorner.tracking`, one row per player per frame at 10 fps, and `skillcorner.tracking_frames`, one row per frame with the ball and possession, both partitioned by period. 
+
+The `goalside.skillcorner.pose` module downloads the 309-frame body pose sample or a full match's archive (about 600 MB, from Hugging Face, checked against SkillCorner's manifest) and converts it, once the match's `match.json` is converted, into `skillcorner.pose` (one row per joint at 25 fps), `skillcorner.pose_frames` and `skillcorner.pose_players`, holding the players on the pitch. 
+
+The convert functions write each table as Parquet files under the data directory, in `skillcorner/tables/<table>/`, with one folder per match (`match_id=1925299/`) and, for the tracking and pose tables, one per period inside it (`period=1/`); the scan functions read every match's files there as one table. Each table's columns are documented in [docs/schemas/](docs/schemas/), one page per schema version. [docs/skillcorner-data.md](docs/skillcorner-data.md) lists properties of SkillCorner's published data that change what an analysis of the tables finds, such as the 20 matches coming from two releases of 10 whose event positions agree with tracking to different degrees.
+
+To convert a file from a local clone of SkillCorner's `opendata` repository, pass its path as `source`, as in `convert_dynamic_events(1925299, source="opendata/data/matches/1925299/1925299_dynamic_events.csv")`.
 
 ## Frames and coordinates
 
-SkillCorner numbers tracking, dynamic events and phases of play frames at 10 fps and body pose frames at 25 fps. `goalside.skillcorner.frames.pose_frame` and `tracking_frame` convert between the two, and `pose_tracking_rows` keeps the rows of a tracking table at the instants that have a pose frame, every 200 ms. Positions are in metres from the centre spot, with x along the length of the pitch and y across it. Dynamic events and phases of play give positions as if the acting team always attacks towards positive x, while tracking and pose use one set of coordinates for the whole match; `to_pitch_frame(events, DYNAMIC_EVENTS_COORDINATES)` converts a scan of dynamic events into tracking's frame, and `PHASES_OF_PLAY_COORDINATES` does the same for phases. The stored tables keep SkillCorner's own frames. `goalside.skillcorner.facing` gives the way a player's hips, shoulders or head face and the turn between two headings (`angle_between`), turns body poses into a frame centred on the player's hips, with the player facing the positive x direction, and mirrors them left to right. `goalside.skillcorner.movement.with_movement(tracking)` adds each player's `speed` (m/s), `direction` (radians from the positive x direction), `acceleration` (the rate of change of speed, m/s²) and `turn_rate` (rad/s, positive towards the player's left) to tracking rows, with the definitions in the module's docstring.
+SkillCorner numbers tracking, Dynamic Events and phases of play frames at 10 fps and body pose frames at 25 fps. The `pose_frame` and `tracking_frame` functions in `goalside.skillcorner.frames` convert between the two, and its `pose_tracking_rows` function keeps the rows of a tracking table at the instants that have a pose frame, every 200 ms. 
+
+Positions are in metres from the centre spot, with x along the length of the pitch and y across it, as SkillCorner's [opendata README](https://github.com/SkillCorner/opendata) describes in its Tracking Data Description. The Dynamic Events and phases of play data give positions as if the acting team always attacks towards positive x, while tracking and pose use one set of coordinates for the whole match; the `to_pitch_frame` function converts a scan of `skillcorner.dynamic_events` into tracking's frame, as `to_pitch_frame(events, DYNAMIC_EVENTS_COORDINATES)`, and with `PHASES_OF_PLAY_COORDINATES` it does the same for phases. The stored tables keep SkillCorner's own frames. 
+
+The `goalside.skillcorner.facing` module gives the way a player's hips, shoulders or head face and the angle between two directions (`angle_between`), turns body poses into a frame centred on the player's hips, with the player facing the positive x direction, and mirrors them left to right. The `with_movement(tracking)` function in `goalside.skillcorner.movement` adds each player's `speed` (m/s), `direction` (radians from the positive x direction), `acceleration` (the rate of change of speed, m/s²) and `turn_rate` (rad/s, positive towards the player's left) to tracking rows, with the definitions in the module's docstring.
 
 ## Plotting
 
-`goalside.skillcorner.plot` draws the tables with matplotlib, which the `plot` extra installs: `pip install goalside[plot]`, or `uv sync --extra plot` from a clone.
+The `goalside.skillcorner.plot` module draws with matplotlib, which the `plot` extra installs: `pip install goalside[plot]`, or `uv sync --extra plot` from a clone.
 
 - `plot_snapshot(joints)` draws one player-frame of `skillcorner.pose` as a 3D skeleton beside two projections, with the player's left and right sides in different colours.
 - `plot_sequence(window, labels)` draws a window of poses in the facing frame as small multiples, a side view above a top view per frame.

@@ -1,7 +1,7 @@
 <!-- needs: small -->
 # 1. Working with the tables
 
-These recipes load one match's small files and work with the tables they produce: joining them, reading part of a table, and checking Parquet against a schema version. They use match 1925299 (Brisbane Roar v Perth Glory, 2024-12-21), whose `match.json`, dynamic events and phases of play come to about 5 MB.
+These recipes load one match's small files and work with the tables they produce: joining them, reading part of a table, and checking Parquet against a schema version. They use match 1925299 (Brisbane Roar v Perth Glory, 2024-12-21), whose `match.json`, Dynamic Events data and phases of play come to about 5 MB.
 
 ## Load a match
 
@@ -32,7 +32,7 @@ Each report gives the table, the number of files checked and the number of error
 
 ## Players and their events
 
-A player possession is SkillCorner's record of one player having the ball, from receiving it to releasing or losing it, and its `end_type` says how it ended, such as `pass` or `shot`. This recipe counts the possessions that end in a shot and those that end in a pass for each player, joined to `skillcorner.match_players` for the player's shirt number and role. The filters compare against the enums in `goalside.skillcorner.event_types`, such as `EndType.SHOT.label`, which raise an `AttributeError` if a name is misspelt.
+A player possession is SkillCorner's Dynamic Events record of one player having the ball, from receiving it to releasing or losing it, and its `end_type` says how it ended, such as `pass` or `shot`. This recipe counts the possessions that end in a shot and those that end in a pass for each player, joined to `skillcorner.match_players` for the player's shirt number and role. The filters compare against the enums in `goalside.skillcorner.event_types`, such as `EndType.SHOT.label`, which raise an `AttributeError` if a name is misspelt.
 
 ```python
 import polars as pl
@@ -100,11 +100,11 @@ query = (
 print(query.explain())
 ```
 
-`second_half` holds the 2,595 second-half events in five of the table's 322 columns, read from match 1925299's file only. `explain()` prints the query Polars will run, which lists only `match_id=1925299/part-0.parquet`, reads three columns (`PROJECT 3/322 COLUMNS`: the two selected and `match_id`, for the filter) and applies the filter as the file is read (`SELECTION`). The same filter placed after `.collect()` would run on every converted match, already read into memory. For body pose, at about 45 million rows a match, `pose_window` uses this to read one player's joints over a few frames, as [recipe 5](5-body-pose.md) shows.
+`second_half` holds the 2,595 second-half events in five of the table's 322 columns, read from match 1925299's file only. Polars' `explain()` method prints the query Polars will run, which lists only `match_id=1925299/part-0.parquet`, reads three columns (`PROJECT 3/322 COLUMNS`: the two selected and `match_id`, for the filter) and applies the filter as the file is read (`SELECTION`). The same filter placed after `.collect()` would run on every converted match, already read into memory. For body pose, at about 45 million rows a match, the `pose_window` function uses this to read one player's joints over a few frames, as [recipe 5](5-body-pose.md) shows.
 
 ## Checking Parquet
 
-This recipe covers Parquet that `goalside`'s converters did not write, such as tables another pipeline produces in a `goalside` schema, or a copy of the tables that someone has passed on after working on them. `validate()` checks whether such a folder matches a published schema version, which is what code written against that version, such as a paper's, relies on to read it. Here Polars writes a copy of match 1925299's dynamic events to a folder of its own, laid out as the package lays out its tables, and `validate()` checks the copy against `skillcorner.dynamic_events` v1.
+This recipe covers Parquet that `goalside`'s converter functions did not write, such as tables another pipeline produces in a `goalside` schema, or a copy of the tables that someone has passed on after working on them. The `validate()` function checks whether such a folder matches a published schema version, which is what code written against that version, such as a paper's, relies on to read it. Here Polars writes a copy of match 1925299's Dynamic Events data to a folder of its own, laid out as the package lays out its tables, and `validate()` checks the copy against `skillcorner.dynamic_events` v1.
 
 The recipe then reads the footer of the package's own file for the same match. Every file the package writes records there the table, the schema version and the package version that wrote it, so a paper can cite the exact versions behind its data.
 

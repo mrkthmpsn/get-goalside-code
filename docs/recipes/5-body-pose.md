@@ -3,7 +3,7 @@
 
 These recipes use SkillCorner's body pose, which gives 29 joints for each player on the pitch 25 times a second, each with `x`, `y` and `z` in metres. They run on the 309-frame pose sample from match 1925299, about 2 MB, which covers 12 seconds of the second half including a shot. Drawing needs the `plot` extra (`pip install goalside[plot]`).
 
-SkillCorner's pose files list every player who has played in the match at every frame, including substitutes before they come on. `convert_pose` keeps only the players on the pitch at each frame, using the periods each player played from `match.json`, so `match.json` is converted before the pose. The recipes below also look at one dynamic event, a shot, so the dynamic events are converted too.
+SkillCorner's pose files list every player who has played in the match at every frame, including substitutes before they come on. The `convert_pose` function keeps only the players on the pitch at each frame, using the periods each player played from `match.json`, so `match.json` is converted before the pose. The recipes below also look at one Dynamic Events record, a shot, so the Dynamic Events data are converted too.
 
 ```python
 from goalside.skillcorner.dynamic_events import convert_dynamic_events, download_dynamic_events
@@ -22,7 +22,7 @@ The full match's pose, about 600 MB, is downloaded with `download_pose_match(192
 
 ## A shot in body pose
 
-J. Brazete's possession, event `8_871`, ends in a shot at tracking frame 49,907, which falls inside the sample. `pose_frame` converts that tracking frame to the pose frame at the same instant, and `pose_window` reads his joints for six pose frames either side. The snapshot draws him at the moment of the shot, with the ball. The sequence draws every frame from one fixed viewpoint, set by his body at the moment of the shot: the point between his hips is the origin, and the direction his hips faced is drawn as forwards, to the right. Because the viewpoint stays fixed, his movement from frame to frame shows as movement across the panels.
+J. Brazete's possession, event `8_871`, ends in a shot at tracking frame 49,907, which falls inside the sample. The `pose_frame` function converts that tracking frame to the pose frame at the same instant, and the `pose_window` function reads his joints for six pose frames either side. The snapshot draws him at the moment of the shot, with the ball. The sequence draws every frame from one fixed viewpoint, set by his body at the moment of the shot: the point between his hips is the origin, and the direction his hips faced is drawn as forwards, to the right. Because the viewpoint stays fixed, his movement from frame to frame shows as movement across the panels.
 
 ```python
 import numpy as np

@@ -14,7 +14,7 @@ Every table is partitioned into one folder per match, and tracking and pose also
 
 | Schema | Version | Columns | Partitions | One row per |
 | --- | --- | --- | --- | --- |
-| `skillcorner.dynamic_events` | 1 | 321 | `match_id` | dynamic event |
+| `skillcorner.dynamic_events` | 1 | 321 | `match_id` | Dynamic Events record |
 | `skillcorner.phases_of_play` | 1 | 43 | `match_id` | phase of play |
 | `skillcorner.matches` | 1 | 56 | `match_id` | match |
 | `skillcorner.match_periods` | 1 | 7 | `match_id` | period |
@@ -28,17 +28,17 @@ Every table is partitioned into one folder per match, and tracking and pose also
 
 ### Added
 
-- **Loading SkillCorner's open data:** a download, convert and scan function per data type in `goalside.skillcorner.dynamic_events`, `phases_of_play`, `match`, `tracking` and `pose`. Downloads resume an interrupted transfer and reject Git LFS pointers; full pose archives are checked against SkillCorner's manifest. Converters parse every value to its declared type and raise on anything the schema doesn't expect, and the pose tables hold only the players on the pitch. `pose_window` reads one player's joints over a range of frames.
+- **Loading SkillCorner's open data:** a download, convert and scan function per data type in the `goalside.skillcorner.dynamic_events`, `phases_of_play`, `match`, `tracking` and `pose` modules. Downloads resume an interrupted transfer and reject Git LFS pointers; full pose archives are checked against SkillCorner's manifest. Converters parse every value to its declared type and raise on anything the schema doesn't expect, and the pose tables hold only the players on the pitch. The `pose_window` function reads one player's joints over a range of frames.
 - **Categorical values** as enums in `goalside.skillcorner.event_types` (`EventType`, `EndType`, `PhaseType` and others), checked at conversion.
 - **Functions on the tables:**
   - `goalside.skillcorner.frames`: `pose_frame` and `tracking_frame` between the 10 fps and 25 fps clocks, `pose_tracking_rows` for the instants they share, and `to_pitch_frame`, which puts event and phase coordinates into tracking's pitch frame;
   - `goalside.skillcorner.skeleton`: the 29 `JOINTS` and 30 `BONES`;
   - `goalside.skillcorner.facing`: `joint_arrays`, `facing_angle` (the way a player's hips, shoulders or head face), `angle_between` (the turn from one heading to another, such as from facing to movement), `to_facing_frame` and `mirror`;
-  - `goalside.skillcorner.movement.with_movement`: each player's speed, direction, acceleration and turn rate from tracking positions.
+  - `goalside.skillcorner.movement`: `with_movement`, each player's speed, direction, acceleration and turn rate from tracking positions.
 - **Plotting**, in `goalside.skillcorner.plot` behind the `plot` extra: `plot_snapshot` and `plot_sequence` for body pose, and `player_styles`, `plot_tracking_frame`, `plot_events` and `animate_tracking` for drawing tracking and events onto any matplotlib axes in SkillCorner's pitch coordinates, such as an mplsoccer pitch, with players whose positions SkillCorner estimated drawn faded with a dashed edge.
-- **The schema core**, in `goalside.schemas` and `goalside.io`: `TableSchema` and the schema registry; `validate()`, which checks any folder of Parquet against a schema version; writers that put six footer keys in every file (`goalside.schema`, `goalside.schema_version`, `goalside.version`, `source`, `match_id` and SkillCorner's `credit`); `scan_table` with typed partition columns; `fetch` and `sha256`; and `goalside.data_dir()`, which resolves the data directory from an argument, `GOALSIDE_DATA_DIR`, or `data/` under the working directory.
+- **The schema core**, in `goalside.schemas` and `goalside.io`: `TableSchema` and the schema registry; the `validate()` function, which checks any folder of Parquet against a schema version; writers that put six footer keys in every file (`goalside.schema`, `goalside.schema_version`, `goalside.version`, `source`, `match_id` and SkillCorner's `credit`); `scan_table` with typed partition columns; the `fetch` and `sha256` functions; and the `goalside.data_dir()` function, which resolves the data directory from an argument, `GOALSIDE_DATA_DIR`, or `data/` under the working directory.
 - **Documentation:** a page per schema version in `docs/schemas/`, properties of SkillCorner's published data in `docs/skillcorner-data.md`, and recipes in `docs/recipes/`, whose code runs in the tests.
-- `goalside.skillcorner.jsonl.iter_records`, which reads plain, gzipped and zipped JSONL one line at a time, adapted from SkillCorner's MIT-licensed code (see `NOTICE`).
+- The `iter_records` function in `goalside.skillcorner.jsonl`, which reads plain, gzipped and zipped JSONL one line at a time, adapted from SkillCorner's MIT-licensed code (see `NOTICE`).
 
 ### Dependencies
 
