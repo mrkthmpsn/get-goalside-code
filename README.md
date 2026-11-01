@@ -14,7 +14,7 @@
 uv sync
 ```
 
-`uv sync` creates a virtual environment in `.venv/` with `goalside` and its development dependencies installed, and `uv run python` runs Python inside it. Plotting needs the `plot` extra, which `uv sync` includes for development; in another project, install `goalside[plot]`.
+`uv sync` creates a virtual environment in `.venv/` with `goalside` and its development dependencies installed, and `uv run python` runs Python inside it. Plotting needs matplotlib, which `uv sync` installs as a development dependency; in another project, install the `plot` extra, `goalside[plot]`.
 
 ## The data directory
 
