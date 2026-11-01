@@ -450,7 +450,7 @@ def _match_partitioned_schema(
 
 DYNAMIC_EVENTS = _match_partitioned_schema(
     "skillcorner.dynamic_events",
-    "One row per dynamic event: player possessions, passing options, off-ball runs "
+    "One row per Dynamic Events record: player possessions, passing options, off-ball runs "
     "and on-ball engagements. Column descriptions come from SkillCorner's Dynamic "
     "Events CSV Specifications (2025-02-16), except for the 29 columns marked as "
     "absent from it, which are described from their names and published values. "
@@ -484,9 +484,9 @@ MATCH_JSON_SOURCE = (
 def _team_columns(side: str) -> list[tuple[str, pa.DataType, str]]:
     """Build the columns of one team and its kit, for ``side`` ``"home"`` or ``"away"``."""
     return [
-        (f"{side}_team_id", INT, f"ID of the {side} team, as team_id in dynamic events and match_players."),
+        (f"{side}_team_id", INT, f"ID of the {side} team, as team_id in the dynamic_events and match_players tables."),
         (f"{side}_team_name", STRING, f"Full name of the {side} team."),
-        (f"{side}_team_short_name", STRING, f"Short name of the {side} team, as team_shortname in dynamic events."),
+        (f"{side}_team_short_name", STRING, f"Short name of the {side} team, as team_shortname in the dynamic_events table."),
         (f"{side}_team_acronym", STRING, f"Three-letter acronym of the {side} team."),
         (f"{side}_team_kit_id", INT, f"ID of the kit the {side} team wore."),
         (f"{side}_team_kit_team_id", INT, f"Team the {side} team's kit belongs to."),
@@ -546,7 +546,7 @@ MATCH_PERIODS_COLUMNS = [
 ]
 
 MATCH_PLAYERS_COLUMNS = [
-    ("player_role_id", INT, "ID of the player's role in match.json's numbering (0 GK, 17 SUB), which differs from dynamic events' player_position_id."),
+    ("player_role_id", INT, "ID of the player's role in match.json's numbering (0 GK, 17 SUB), which differs from player_position_id in the dynamic_events table."),
     ("player_role_position_group", LABEL, "Group of the player's role, such as Central Defender or Midfield."),
     ("player_role_name", LABEL, "Name of the player's role, such as Left Center Back."),
     ("player_role_acronym", LABEL, "Acronym of the player's role, such as LCB or SUB."),
@@ -566,10 +566,10 @@ MATCH_PLAYERS_COLUMNS = [
     ("playing_time_total_minutes_played_regular_time", FLOAT, "Minutes played in regular time; null for an unused substitute."),
     ("team_player_id", INT, "ID of the player's membership of the team."),
     ("team_id", INT, "ID of the player's team."),
-    ("id", INT, "ID of the player, as player_id in tracking, dynamic events and match_player_periods."),
+    ("id", INT, "ID of the player, as player_id in the tracking, dynamic_events and match_player_periods tables."),
     ("first_name", STRING, "First name as published, which can end with a space."),
     ("last_name", STRING, "Last name."),
-    ("short_name", STRING, "Short name, such as B. Warland, as player_name in dynamic events."),
+    ("short_name", STRING, "Short name, such as B. Warland, as player_name in the dynamic_events table."),
     ("birthday", DATE, "Date of birth; null where not published."),
     ("trackable_object", INT, "ID of the player as a tracked object."),
     ("gender", LABEL, "Gender of the player, such as male."),

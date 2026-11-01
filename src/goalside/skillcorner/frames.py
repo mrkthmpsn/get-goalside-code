@@ -1,13 +1,13 @@
 """Conversions between SkillCorner's tracking and body pose frames, and into tracking's pitch frame.
 
-Tracking, dynamic events and phases of play number frames at 10 fps, and body
+Tracking, Dynamic Events and phases of play number frames at 10 fps, and body
 pose at 25 fps, from the same instant at frame 0, so pose frame = 2.5 ×
 tracking frame. An even tracking frame lands on a pose frame, and an odd one
 halfway between two.
 
-Tracking and pose give positions in one pitch frame for the whole match, and
-dynamic events and phases of play in the frame of the team acting, attacking
-towards positive x. ``to_pitch_frame`` converts the second into the first.
+Tracking and pose give positions in one pitch frame for the whole match, and the
+Dynamic Events and phases of play data in the frame of the team acting,
+attacking towards positive x. ``to_pitch_frame`` converts the second into the first.
 """
 
 from math import gcd
@@ -125,8 +125,8 @@ def to_pitch_frame(
 ) -> Frame:
     """Convert coordinate columns from the acting team's frame into tracking's pitch frame.
 
-    Dynamic events and phases of play give ``x`` and ``y`` with the acting team
-    attacking towards positive x, so on rows whose ``side_column`` is ``right_to_left``
+    The Dynamic Events and phases of play data give ``x`` and ``y`` with the
+    acting team attacking towards positive x, so on rows whose ``side_column`` is ``right_to_left``
     both are negated relative to tracking. This negates them back on those rows
     and leaves the others as they are. Labels such as ``channel_start`` and
     ``third_start``, angles measured from the direction of attack, and

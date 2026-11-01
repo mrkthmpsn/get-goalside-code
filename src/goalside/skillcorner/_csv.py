@@ -1,4 +1,4 @@
-"""Reading SkillCorner's CSV files into typed Arrow tables, for the dynamic events
+"""Reading SkillCorner's CSV files into typed Arrow tables, for the Dynamic Events
 and phases of play converters.
 
 Both data types are published as one CSV per match, with integer and float

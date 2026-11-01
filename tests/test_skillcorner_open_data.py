@@ -86,8 +86,8 @@ PHASES_OF_PLAY_ROWS = {
     2011166: 441, 2013725: 481, 2015213: 490, 2016236: 485, 2017461: 433,
 }
 
-# Dynamic events player IDs missing from the match's match.json lineup, as published.
-# In 1953632, M. Ghossaini is 972981 in match.json and 973077 in his 35 dynamic events.
+# Dynamic Events player IDs missing from the match's match.json lineup, as published.
+# In 1953632, M. Ghossaini is 972981 in match.json and 973077 in his 35 Dynamic Events records.
 KNOWN_UNLISTED_PLAYERS = {1953632: {973077}}
 
 EVERY_RUN_MATCH = 1925299

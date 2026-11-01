@@ -11,9 +11,9 @@ One row per match: score, kick-off, stadium, teams and kits, competition, round 
 | `stadium_name` | `string` | Name of the stadium. |
 | `stadium_city` | `string` | City of the stadium. |
 | `stadium_capacity` | `int32` | Capacity of the stadium; null where not published. |
-| `home_team_id` | `int32` | ID of the home team, as team_id in dynamic events and match_players. |
+| `home_team_id` | `int32` | ID of the home team, as team_id in the dynamic_events and match_players tables. |
 | `home_team_name` | `string` | Full name of the home team. |
-| `home_team_short_name` | `string` | Short name of the home team, as team_shortname in dynamic events. |
+| `home_team_short_name` | `string` | Short name of the home team, as team_shortname in the dynamic_events table. |
 | `home_team_acronym` | `string` | Three-letter acronym of the home team. |
 | `home_team_kit_id` | `int32` | ID of the kit the home team wore. |
 | `home_team_kit_team_id` | `int32` | Team the home team's kit belongs to. |
@@ -24,9 +24,9 @@ One row per match: score, kick-off, stadium, teams and kits, competition, round 
 | `home_team_kit_name` | `dictionary<values=string, indices=int32, ordered=0>` | Name of the home team's kit, such as Home or Away, as published (case varies). |
 | `home_team_kit_jersey_color` | `string` | Shirt colour of the home team's kit, as a hex code. |
 | `home_team_kit_number_color` | `string` | Shirt number colour of the home team's kit, as a hex code. |
-| `away_team_id` | `int32` | ID of the away team, as team_id in dynamic events and match_players. |
+| `away_team_id` | `int32` | ID of the away team, as team_id in the dynamic_events and match_players tables. |
 | `away_team_name` | `string` | Full name of the away team. |
-| `away_team_short_name` | `string` | Short name of the away team, as team_shortname in dynamic events. |
+| `away_team_short_name` | `string` | Short name of the away team, as team_shortname in the dynamic_events table. |
 | `away_team_acronym` | `string` | Three-letter acronym of the away team. |
 | `away_team_kit_id` | `int32` | ID of the kit the away team wore. |
 | `away_team_kit_team_id` | `int32` | Team the away team's kit belongs to. |

@@ -1,7 +1,7 @@
 """The event types of SkillCorner's categorical columns, as ``CodedEnum`` enums.
 
-Each categorical column of dynamic events and phases of play holds a label,
-paired with an ``_id`` column holding SkillCorner's numeric ID for it. IDs and
+Each categorical column of the Dynamic Events and phases of play data holds a
+label, paired with an ``_id`` column holding SkillCorner's numeric ID for it. IDs and
 labels are as SkillCorner publishes them in the CSVs and in its Dynamic Events
 CSV Specifications (2025-02-16), including members that none of the 20
 open-data matches use, such as the penalty interruptions.
@@ -64,7 +64,7 @@ class CodedEnum(Enum):
 
 @unique
 class EventType(CodedEnum):
-    """The four types of dynamic event."""
+    """The four types of Dynamic Events record."""
 
     OFF_BALL_RUN = 1, "off_ball_run"
     PASSING_OPTION = 7, "passing_option"
@@ -182,7 +182,7 @@ class PassOutcome(CodedEnum):
     OFFSIDE = 3, "offside"
 
 
-# Dynamic events label column -> its enum. Each column's IDs are in ``<column>_id``.
+# Dynamic Events label column -> its enum. Each column's IDs are in ``<column>_id``.
 DYNAMIC_EVENTS_TYPE_COLUMNS: dict[str, type[CodedEnum]] = {
     "event_type": EventType,
     "event_subtype": EventSubtype,

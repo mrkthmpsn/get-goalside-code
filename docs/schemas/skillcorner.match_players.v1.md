@@ -4,7 +4,7 @@ One row per player in a match's squad, unused substitutes included, from match.j
 
 | Column | Type | Description |
 | --- | --- | --- |
-| `player_role_id` | `int32` | ID of the player's role in match.json's numbering (0 GK, 17 SUB), which differs from dynamic events' player_position_id. |
+| `player_role_id` | `int32` | ID of the player's role in match.json's numbering (0 GK, 17 SUB), which differs from player_position_id in the dynamic_events table. |
 | `player_role_position_group` | `dictionary<values=string, indices=int32, ordered=0>` | Group of the player's role, such as Central Defender or Midfield. |
 | `player_role_name` | `dictionary<values=string, indices=int32, ordered=0>` | Name of the player's role, such as Left Center Back. |
 | `player_role_acronym` | `dictionary<values=string, indices=int32, ordered=0>` | Acronym of the player's role, such as LCB or SUB. |
@@ -24,10 +24,10 @@ One row per player in a match's squad, unused substitutes included, from match.j
 | `playing_time_total_minutes_played_regular_time` | `float` | Minutes played in regular time; null for an unused substitute. |
 | `team_player_id` | `int32` | ID of the player's membership of the team. |
 | `team_id` | `int32` | ID of the player's team. |
-| `id` | `int32` | ID of the player, as player_id in tracking, dynamic events and match_player_periods. |
+| `id` | `int32` | ID of the player, as player_id in the tracking, dynamic_events and match_player_periods tables. |
 | `first_name` | `string` | First name as published, which can end with a space. |
 | `last_name` | `string` | Last name. |
-| `short_name` | `string` | Short name, such as B. Warland, as player_name in dynamic events. |
+| `short_name` | `string` | Short name, such as B. Warland, as player_name in the dynamic_events table. |
 | `birthday` | `date32[day]` | Date of birth; null where not published. |
 | `trackable_object` | `int32` | ID of the player as a tracked object. |
 | `gender` | `dictionary<values=string, indices=int32, ordered=0>` | Gender of the player, such as male. |
