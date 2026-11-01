@@ -28,7 +28,8 @@ def test_constant_velocity():
     track = path(1 + 3 * seconds, -2 + 4 * seconds)
     rows = with_movement(track)
     assert np.allclose(interior(rows["speed"], 1), 5)
-    assert np.allclose(interior(rows["direction"], 1), np.arctan2(4, 3))
+    # moving towards positive y turns anticlockwise from positive x, so the clockwise heading is negative
+    assert np.allclose(interior(rows["direction"], 1), -np.arctan2(4, 3))
     assert np.allclose(interior(rows["acceleration"], 2), 0, atol=1e-4)
     assert np.allclose(interior(rows["turn_rate"], 2), 0, atol=1e-4)
 
@@ -53,7 +54,8 @@ def test_circle_at_constant_speed(turning):
     track = path(radius * np.cos(angle), radius * np.sin(angle))
     rows = with_movement(track)
     assert np.allclose(interior(rows["acceleration"], 2), 0, atol=1e-4)
-    assert np.allclose(interior(rows["turn_rate"], 2), turning * angular_speed, rtol=1e-3)
+    # turn_rate is positive clockwise, so the anticlockwise circle (turning = 1) gives a negative rate
+    assert np.allclose(interior(rows["turn_rate"], 2), -turning * angular_speed, rtol=1e-3)
     assert np.allclose(interior(rows["speed"], 1), speed, rtol=1e-3)
 
 
@@ -110,7 +112,7 @@ def test_shuffled_players_and_matches_keep_their_own_values_and_row_order():
     measured = {(match, player): speed for match, player, speed in speeds.rows()}
     assert measured == pytest.approx(expected)
     directions = added.filter(pl.col("match_id") == 11)["direction"].drop_nulls()
-    assert np.allclose(directions.to_numpy(), -np.pi / 2)
+    assert np.allclose(directions.to_numpy(), np.pi / 2)
 
 
 def test_lazy_frames_and_other_columns_are_kept():

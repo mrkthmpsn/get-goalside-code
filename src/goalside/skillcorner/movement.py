@@ -11,14 +11,15 @@ metres) at nearby tracking frames, as published, with Δt = 1 / ``TRACKING_FPS``
   0.22 m/s², against 0.89 m/s² over one frame either side.
 - ``speed = |v|``, in m/s; × 3.6 gives km/h, the unit of the Dynamic Events
   data's ``speed_avg``, which is this speed averaged over the player's detected frames.
-- ``direction = atan2(v_y, v_x)``, in radians from the positive x direction in (−π, π], the
+- ``direction = atan2(−v_y, v_x)``, in radians clockwise from the positive x
+  direction, seen from above with positive y drawn upwards, in (−π, π]: the
   convention of ``facing.facing_angle``.
 - ``acceleration = v · a / |v|``, in m/s²: the rate of change of speed,
   negative when the player slows down, and 0 on a circle run at constant speed.
-- ``turn_rate = (v_x a_y − v_y a_x) / |v|²``, in rad/s: the rate of change of
-  ``direction``, positive when turning anticlockwise seen from above, which is
-  towards the player's own left. On a circle of radius ``r`` run at speed
-  ``s`` it is ``s / r``.
+- ``turn_rate = (v_y a_x − v_x a_y) / |v|²``, in rad/s: the rate of change of
+  ``direction``, positive when turning clockwise, which is towards the
+  player's own right. On a circle of radius ``r`` run at speed ``s`` its
+  size is ``s / r``.
 
 Extrapolated positions (``is_detected`` false) are used like detected ones.
 """
@@ -90,9 +91,10 @@ def with_movement(
 
     speed = (velocity_x**2 + velocity_y**2).sqrt()
     moving = speed >= min_speed
-    heading = pl.arctan2(velocity_y, velocity_x)
+    # y is negated so that headings and turns are positive clockwise
+    heading = pl.arctan2(-velocity_y, velocity_x)
     along = (velocity_x * acceleration_x + velocity_y * acceleration_y) / speed
-    across = (velocity_x * acceleration_y - velocity_y * acceleration_x) / speed**2
+    across = (velocity_y * acceleration_x - velocity_x * acceleration_y) / speed**2
     measures = {
         "speed": speed,
         "direction": pl.when(moving).then(heading),

@@ -8,6 +8,9 @@ positive y; ``z`` is unchanged.
 ``joint_arrays`` builds these arrays from ``skillcorner.pose`` rows.
 ``angle_between`` gives the turn between two headings, such as between the way
 a player faces and the way they move.
+
+Headings are in radians clockwise from the positive x direction, seen from
+above with positive y drawn upwards, in (−π, π].
 """
 
 from typing import Literal, NamedTuple
@@ -85,9 +88,9 @@ def facing_angle(
 ) -> np.ndarray:
     """Get the heading a player's hips, shoulders or head face, from the line across them.
 
-    The line from the left joint to the right one (hips, shoulders, or ears for
-    the head) is turned 90° anticlockwise, as in SkillCorner's
-    ``pose_orientation.py``.
+    The facing direction is the line from the left joint to the right one
+    (hips, shoulders, or ears for the head) turned 90° anticlockwise, as in
+    SkillCorner's ``pose_orientation.py``.
 
     Args:
         points: Poses shaped ``(..., 29, 3)``.
@@ -95,26 +98,27 @@ def facing_angle(
             ``"shoulders"`` or ``"head"``.
 
     Returns:
-        Angles in radians from the positive x direction in the pitch's x–y
-        plane, shaped ``(...)``.
+        Angles in radians clockwise from the positive x direction in the
+        pitch's x–y plane, shaped ``(...)``.
     """
     left_joint, right_joint = REFERENCE_JOINTS[reference]
     left, right = JOINT_INDEX[left_joint], JOINT_INDEX[right_joint]
     across = points[..., right, :2] - points[..., left, :2]
-    return np.arctan2(across[..., 0], -across[..., 1])
+    # the facing vector is (−across_y, across_x), and its y is negated for a clockwise angle
+    return np.arctan2(-across[..., 0], -across[..., 1])
 
 
 def angle_between(heading, reference):
     """Get the turn from ``reference`` to ``heading``, from −π up to π.
 
-    Positive turns are anticlockwise seen from above, which is towards the
-    player's own left when ``reference`` is the way they face. The arguments
+    Positive turns are clockwise, which is towards the player's own right when
+    ``reference`` is the way they face. The arguments
     can be floats, NumPy arrays, or Polars expressions or Series, so it works
     inside ``with_columns``.
 
     Args:
-        heading: Angles in radians from the positive x direction, such as
-            ``direction`` from ``with_movement``.
+        heading: Angles in radians clockwise from the positive x direction,
+            such as ``direction`` from ``with_movement``.
         reference: Angles in radians to measure from, such as from ``facing_angle``.
 
     Returns:
@@ -135,8 +139,9 @@ def to_facing_frame(points: np.ndarray, origin: np.ndarray, angle: np.ndarray) -
         The poses in the facing frame, shaped as ``points``, as floats.
     """
     facing = np.array(points, dtype=float, copy=True)
-    cosine = np.cos(-np.asarray(angle))[..., None]
-    sine = np.sin(-np.asarray(angle))[..., None]
+    # a clockwise heading is brought round to positive x by rotating anticlockwise by it
+    cosine = np.cos(np.asarray(angle))[..., None]
+    sine = np.sin(np.asarray(angle))[..., None]
     origin = np.asarray(origin)
     x = facing[..., 0] - origin[..., None, 0]
     y = facing[..., 1] - origin[..., None, 1]

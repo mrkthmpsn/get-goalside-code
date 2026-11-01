@@ -19,13 +19,13 @@ MID_HIP = JOINT_INDEX["midHip"]
 
 
 def pose_facing(heading_degrees, at=(10.0, 5.0)):
-    """A pose facing ``heading_degrees`` from the positive x direction, its left joints on its left.
+    """A pose facing ``heading_degrees`` clockwise from the positive x direction, its left joints on its left.
 
     Each left joint sits level with its right partner, so the hip and shoulder lines are square.
     """
     heading = np.radians(heading_degrees)
-    forward = np.array([np.cos(heading), np.sin(heading)])
-    left = np.array([-np.sin(heading), np.cos(heading)])
+    forward = np.array([np.cos(heading), -np.sin(heading)])
+    left = np.array([np.sin(heading), np.cos(heading)])
     points = np.zeros((len(JOINTS), 3))
     for i, joint in enumerate(JOINTS):
         side = SIDE_OFFSET[joint_side(joint)]
@@ -36,10 +36,10 @@ def pose_facing(heading_degrees, at=(10.0, 5.0)):
     return points
 
 
-def test_pose_facing_north_is_rotated_to_face_plus_x():
-    points = pose_facing(90)
+def test_pose_facing_positive_y_is_rotated_to_face_plus_x():
+    points = pose_facing(-90)
     angle = facing_angle(points)
-    assert np.isclose(angle, np.pi / 2)
+    assert np.isclose(angle, -np.pi / 2)
     facing = to_facing_frame(points, points[MID_HIP, :2], angle)
     assert np.isclose(facing_angle(facing), 0)
     assert np.allclose(facing[MID_HIP, :2], 0)
@@ -60,6 +60,15 @@ def test_a_turned_head_faces_its_own_way():
         points[JOINT_INDEX[ear]] = turned[JOINT_INDEX[ear]]
     assert np.isclose(facing_angle(points, "hips"), 0)
     assert np.isclose(facing_angle(points, "head"), np.radians(60))
+
+
+def test_a_turn_towards_the_players_right_is_positive():
+    points = pose_facing(0)
+    facing = facing_angle(points)
+    right_hip = points[JOINT_INDEX["rHip"], :2] - points[MID_HIP, :2]
+    towards_right_hip = np.arctan2(-right_hip[1], right_hip[0])
+    assert angle_between(towards_right_hip, facing) > 0
+    assert np.isclose(angle_between(np.radians(20), facing), np.radians(20))
 
 
 def test_angle_between_wraps_across_the_backwards_direction():

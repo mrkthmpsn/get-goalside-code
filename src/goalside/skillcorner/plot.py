@@ -182,8 +182,9 @@ def plot_sequence(
         window: Poses shaped ``(frames, 29, 3)``, joints in ``JOINTS`` order.
         frame_labels: One column title per frame, such as ``"−2 (−0.08 s)"``.
         title: The figure's title.
-        ball_direction: The ball's heading in the facing frame, in radians,
-            drawn as an arrow from between the feet in the top views.
+        ball_direction: The ball's heading in the facing frame, in radians
+            clockwise from positive x, drawn as an arrow from between the feet
+            in the top views.
         ball_from: Index of the first frame to draw the arrow in, such as the pass frame.
         mirrored: Adds a note to the title that the poses are mirrored, from ``facing.mirror``.
 
@@ -217,7 +218,7 @@ def plot_sequence(
             arrow_shown = ball_direction is not None and ball_from is not None and column >= ball_from
             if row == 1 and arrow_shown:
                 feet = pose[[JOINT_INDEX["lAnkle"], JOINT_INDEX["rAnkle"]], :2].mean(axis=0)
-                heading = np.array([np.cos(ball_direction), np.sin(ball_direction)])
+                heading = np.array([np.cos(ball_direction), -np.sin(ball_direction)])
                 panel.annotate(
                     "", xy=feet + 0.8 * heading, xytext=feet,
                     arrowprops=dict(arrowstyle="-|>", color=BALL_COLOUR, lw=1.5),
