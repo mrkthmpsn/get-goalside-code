@@ -6,6 +6,8 @@ Each release lists the table schema versions its converters write. A new schema 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-03
+
 The first release: SkillCorner's open data for 20 A-League matches, loaded into eleven versioned table schemas, with functions on the tables, plotting and recipes.
 
 ### Tables
@@ -46,3 +48,6 @@ Every table is partitioned into one folder per match, and tracking and pose also
 - `pyarrow` (26.0 or later), `polars` (2.0 or later), `orjson` (3.13 or later) and `numpy` (2.5 or later).
 - `tzdata`, on Windows only, so that UTC timestamps read back as Python values.
 - `matplotlib` (3.11 or later), in the optional `plot` extra.
+
+[Unreleased]: https://github.com/mrkthmpsn/get-goalside-code/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/mrkthmpsn/get-goalside-code/releases/tag/v0.1.0

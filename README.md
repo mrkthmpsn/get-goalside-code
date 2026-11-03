@@ -8,9 +8,11 @@
 
 ## Installing
 
-`goalside` needs Python 3.12 or later. Install it from a clone of this repository with [uv](https://docs.astral.sh/uv/), a Python package and project manager. From the clone's root folder:
+`goalside` needs Python 3.12 or later. Install it from a clone of this repository with [uv](https://docs.astral.sh/uv/), a Python package and project manager:
 
 ```bash
+git clone https://github.com/mrkthmpsn/get-goalside-code.git
+cd get-goalside-code
 uv sync
 ```
 

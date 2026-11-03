@@ -65,3 +65,15 @@ Tracking and pose files number every frame from 0, including those before kick-o
 - `z` is relative to the player's centroid, and may not share a ground level with the pitch.
 
 **For the tables:** `skillcorner.pose` and `skillcorner.pose_players` keep a player only within their `skillcorner.match_player_periods` spans, which give exactly tracking's players on every pose frame that pairs with a tracking frame in both full matches. Positions for a tracking analysis come from `skillcorner.tracking`.
+
+## Collapsed poses
+
+In 884 pose player-frames of 1925299 and 497 of 1996435, all 29 joints lie within 0.3 m of each other, and some put several joints on exactly the same point, such as player 560989 at pose frame 1792 of 1925299, whose hip, knee, ankle, `midHip` and neck share one position.
+
+**For the tables:** these rows are in `skillcorner.pose` as published. Bone lengths and joint angles from them have no physical meaning, and an angle at a joint that shares a point with its neighbour is undefined, so an analysis of lengths or angles leaves these frames out, for example by the spread of a frame's joints.
+
+## The ball in the body pose files
+
+The ball in `skillcorner.pose_frames` has a position at every pose frame, 25 per second, but changes speed or direction only at the pose frames at or next to a tracking frame (pose frames 5000, 5002 and 5003, around tracking frames 2000 and 2001), and moves in a straight line at a steady speed between them. Where both files flag the ball as detected, it is a median of 0.24 m (1925299) and 0.20 m (1996435) from the `skillcorner.tracking_frames` ball at the frames they share, and metres from it where only one does.
+
+**For the tables:** the `pose_frames` ball times a touch no more finely than tracking's 0.1 s steps, and the two balls differ, so an analysis takes its ball from one table throughout.
