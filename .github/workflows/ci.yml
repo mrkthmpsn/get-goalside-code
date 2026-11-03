@@ -1,0 +1,70 @@
+# Runs the tests that need only the small open-data files, and checks that the built wheel installs
+# and runs the README quick start. The tests marked large (--run-large) run locally.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.0"
+          python-version: "3.12"
+          enable-cache: true
+      # the open-data files the tests download, about 5 MB, kept under one key since the published files stay the same
+      - uses: actions/cache@v4
+        with:
+          path: .pytest_cache/d/goalside-data
+          key: goalside-test-data-${{ runner.os }}-v1
+      - run: uv sync --locked
+      - run: uv run pytest
+
+  build:
+    name: Build and install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.0"
+          python-version: "3.12"
+      - run: uv build
+      - name: Install the wheel, with the plot extra, into a fresh environment
+        run: |
+          uv venv /tmp/wheel-env --python 3.12
+          wheel=$(ls dist/goalside-*.whl)
+          uv pip install --python /tmp/wheel-env/bin/python "${wheel}[plot]"
+      - name: Run the README quick start with the installed wheel
+        working-directory: /tmp
+        env:
+          GOALSIDE_DATA_DIR: /tmp/goalside-data
+        run: |
+          python3 - "$GITHUB_WORKSPACE/README.md" /tmp/quickstart.py <<'EOF'
+          import re
+          import sys
+
+          text = open(sys.argv[1], encoding="utf-8").read()
+          quick_start = text[text.index("## Quick start"):]
+          code = re.search(r"```python\n(.*?)```", quick_start, re.DOTALL).group(1)
+          open(sys.argv[2], "w", encoding="utf-8").write(code)
+          EOF
+          /tmp/wheel-env/bin/python -I /tmp/quickstart.py

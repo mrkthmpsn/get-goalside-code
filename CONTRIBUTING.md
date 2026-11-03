@@ -70,4 +70,6 @@ def scrabble_scores(text: str) -> dict[str, int]:
 3. If you changed dependencies, run `uv lock` and commit the lock file.
 4. If you changed a table, add a schema version as described above and a `CHANGELOG.md` entry.
 
+GitHub Actions (`.github/workflows/ci.yml`) runs `uv run pytest` on Ubuntu and Windows for every pull request and every push to `main`, and checks that the built wheel installs and runs the README's quick start. The tests marked `large` run locally only, so a change to a loader also needs `uv run pytest --run-large`.
+
 Bug reports are welcome as issues. Include the `goalside` version (`goalside.__version__`), the provider and match ID, and the table and schema version involved. Each problem found in a released version is recorded in [PROBLEMS.md](PROBLEMS.md), with the versions it affects, its effect on tables and results, and the release that fixed it.
