@@ -6,6 +6,19 @@ Each release lists the table schema versions its converters write. A new schema 
 
 ## [Unreleased]
 
+## [0.2.0] - unreleased
+
+A clean-up for body pose. No table schema changes: every converter writes the same schema versions as in 0.1.0.
+
+### Added
+
+- `goalside.skillcorner.clean`: `clean_pose` runs one player's pose through dropping collapsed frames and glitches, filling short gaps, fitting bone lengths and Savitzky–Golay smoothing, with every setting in `CleanMethod` and the measured settings in `WORKING_METHOD`. `player_poses` builds the per-player arrays from `skillcorner.pose` rows, `usual_bone_lengths` gives a player's bone lengths from a `BoneSource`, and `JointStatus` records where each cleaned joint came from.
+- `goalside.skillcorner.skeleton`: `TREE` and `ROOT`, the bones as a tree hanging from `midHip`, and `BODY_PARTS` and `PARTS`, each joint's body part.
+
+### Dependencies
+
+- `scipy` (>=1.16.3), for the Savitzky–Golay fit and the cubic gap fill.
+
 ## [0.1.0] - 2026-11-03
 
 The first release: SkillCorner's open data for 20 A-League matches, loaded into eleven versioned table schemas, with functions on the tables, plotting and recipes.

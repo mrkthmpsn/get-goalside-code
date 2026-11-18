@@ -4,7 +4,7 @@
 
 ## Status
 
-`goalside v0.1.0` is the first release. It loads SkillCorner's open data for 20 A-League matches (the Dynamic Events data, phases of play, match information, tracking, and body pose for two matches) into eleven table schemas, each at version 1, with functions for frames, coordinates, body orientation and movement, and plotting. Before 1.0, a minor release may change the Python API; a table's columns, types and meanings change only by adding a new schema version, listed in [CHANGELOG.md](CHANGELOG.md).
+`goalside v0.2.0` adds a clean-up for body pose to the first release, `v0.1.0`, which loads SkillCorner's open data for 20 A-League matches (the Dynamic Events data, phases of play, match information, tracking, and body pose for two matches) into eleven table schemas, each at version 1, with functions for frames, coordinates, body orientation and movement, and plotting. Before 1.0, a minor release may change the Python API; a table's columns, types and meanings change only by adding a new schema version, listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Installing
 
@@ -96,6 +96,25 @@ SkillCorner numbers tracking, Dynamic Events and phases of play frames at 10 fps
 Positions are in metres from the centre spot, with x along the length of the pitch and y across it, as SkillCorner's [opendata README](https://github.com/SkillCorner/opendata) describes in its Tracking Data Description. The Dynamic Events and phases of play data give positions as if the acting team always attacks towards positive x, while tracking and pose use one set of coordinates for the whole match; the `to_pitch_frame` function converts a scan of `skillcorner.dynamic_events` into tracking's frame, as `to_pitch_frame(events, DYNAMIC_EVENTS_COORDINATES)`, and with `PHASES_OF_PLAY_COORDINATES` it does the same for phases. The stored tables keep SkillCorner's own frames. 
 
 The `goalside.skillcorner.facing` module gives the way a player's hips, shoulders or head face and the angle between two directions (`angle_between`), turns body poses into a frame centred on the player's hips, with the player facing the positive x direction, and mirrors them left to right. The `with_movement(tracking)` function in `goalside.skillcorner.movement` adds each player's `speed` (m/s), `direction` (radians from the positive x direction), `acceleration` (the rate of change of speed, m/s²) and `turn_rate` (rad/s, positive towards the player's right) to tracking rows, with the definitions in the module's docstring. Every angle in the package is measured clockwise from the positive x direction, as seen with positive y drawn upwards, as mplsoccer draws SkillCorner's pitch, and a positive turn is clockwise, towards the player's own right.
+
+## Cleaning body pose
+
+SkillCorner's body pose is estimated from broadcast video one frame at a time, so joints jitter between frames, bones change length, and a few joints are far out. The `goalside.skillcorner.clean` module cleans one player's pose at a time, in a fixed order: it drops collapsed frames and glitches (joints whose movement between frames is far outside the normal range), fills gaps of up to 2 frames, fits each bone to the player's usual length, and smooths each joint with a Savitzky–Golay fit over 5 frames. `WORKING_METHOD` holds those settings, and `CleanMethod` holds every setting for variants.
+
+```python
+import polars as pl
+
+from goalside.skillcorner.clean import WORKING_METHOD, BoneSource, clean_pose, player_poses, usual_bone_lengths
+from goalside.skillcorner.pose import scan_pose
+
+poses = player_poses(scan_pose().filter(pl.col("match_id") == 1925299))
+for player_id in {pose.player_id for pose in poses}:
+    match_poses = [pose for pose in poses if pose.player_id == player_id]
+    lengths, _ = usual_bone_lengths(BoneSource("all"), match_poses)
+    cleaned = [clean_pose(pose, WORKING_METHOD, lengths=lengths) for pose in match_poses]
+```
+
+Each player's usual bone lengths come from a whole match of their pose, so a full match is read before cleaning; a match's pose is about 45 million rows, so filter the scan to the players and frames needed first. Each cleaned pose's `status` array says, per joint and frame, whether the position is as published, smoothed, filled across a gap, dropped or missing.
 
 ## Plotting
 
