@@ -652,3 +652,30 @@ def test_tracking_frame_and_animation_on_an_mplsoccer_pitch(
     animation.save(path, writer="pillow", fps=10)
     assert path.stat().st_size > 0
     plt.close(figure)
+
+
+def test_the_working_clean_up_runs_on_the_pose_sample(converted_sample):
+    from goalside.skillcorner.clean import (
+        WORKING_METHOD,
+        BoneSource,
+        JointStatus,
+        clean_pose,
+        player_poses,
+        usual_bone_lengths,
+    )
+
+    sample_dir, _ = converted_sample
+    poses = player_poses(scan_pose(sample_dir))
+    assert len(poses) > 10
+    statuses = []
+    for pose in poses:
+        lengths, frame_count = usual_bone_lengths(BoneSource("all"), [pose])
+        if frame_count == 0:
+            continue
+        cleaned = clean_pose(pose, WORKING_METHOD, lengths=lengths)
+        assert cleaned.points.shape == pose.points.shape
+        statuses.append(cleaned.status.ravel())
+    status = np.concatenate(statuses)
+    # nearly every joint is smoothed, and the few dropped or filled are counted apart
+    assert (status == JointStatus.SMOOTHED.id).mean() > 0.9
+    assert set(np.unique(status)) <= {member.id for member in JointStatus}

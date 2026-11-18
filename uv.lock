@@ -307,13 +307,14 @@ wheels = [
 
 [[package]]
 name = "goalside"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },
     { name = "orjson" },
     { name = "polars" },
     { name = "pyarrow" },
+    { name = "scipy" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
 
@@ -336,6 +337,7 @@ requires-dist = [
     { name = "orjson", specifier = ">=3.13.0" },
     { name = "polars", specifier = ">=2.0.0" },
     { name = "pyarrow", specifier = ">=26.0.0" },
+    { name = "scipy", specifier = ">=1.16.3" },
     { name = "tzdata", marker = "sys_platform == 'win32'", specifier = ">=2026.5" },
 ]
 provides-extras = ["plot"]
