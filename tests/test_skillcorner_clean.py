@@ -3,6 +3,7 @@
 import numpy as np
 import polars as pl
 import pytest
+from scipy.signal import savgol_filter
 
 from goalside.skillcorner.clean import (
     JOINT_INDEX,
@@ -103,6 +104,23 @@ def test_centred_weights_are_savitzky_golays():
     windows = np.stack([noise[i - half:i + half + 1] for i in range(half, 20 - half)], axis=1)
     centred = np.tensordot(weights, windows, axes=1)
     assert np.allclose(smoothed[half:20 - half], centred)
+
+
+@pytest.mark.parametrize("window, order", [(5, 2), (7, 2), (11, 2), (7, 3), (9, 4)])
+def test_smoothing_matches_scipys_savitzky_golay_filter_run_by_run(window, order):
+    generator = np.random.default_rng(0)
+    points = generator.normal(size=(60, JOINT_COUNT, 3))
+    points[generator.random(points.shape[:2]) < 0.05] = np.nan  # scattered missing joints
+    points[[20, 41]] = np.nan  # frames missing every joint
+    smoothed, done = smooth(points, window, order)
+    for joint in range(JOINT_COUNT):
+        present = ~np.isnan(points[:, joint]).any(axis=1)
+        edges = np.flatnonzero(np.diff(np.r_[0, present.astype(int), 0]))
+        for start, stop in zip(edges[::2], edges[1::2]):
+            if stop - start >= window:
+                expected = savgol_filter(points[start:stop, joint], window, order, axis=0, mode="interp")
+                assert np.allclose(smoothed[start:stop, joint], expected, atol=1e-10)
+            assert done[start:stop, joint].all() == (stop - start >= window)
 
 
 def test_jitter_is_reduced_and_more_so_by_a_longer_window():

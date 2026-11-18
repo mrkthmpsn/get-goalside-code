@@ -12,12 +12,12 @@ A clean-up for body pose. No table schema changes: every converter writes the sa
 
 ### Added
 
-- `goalside.skillcorner.clean`: `clean_pose` runs one player's pose through dropping collapsed frames and glitches, filling short gaps, fitting bone lengths and Savitzky–Golay smoothing, with every setting in `CleanMethod` and the measured settings in `WORKING_METHOD`. `player_poses` builds the per-player arrays from `skillcorner.pose` rows, `usual_bone_lengths` gives a player's bone lengths from a `BoneSource`, and `JointStatus` records where each cleaned joint came from.
+- `goalside.skillcorner.clean`: `clean_pose` runs one player's pose through dropping collapsed frames and glitches, filling short gaps, fitting bone lengths and Savitzky–Golay smoothing, with every setting in `CleanMethod` and the measured settings in `WORKING_METHOD`. `player_poses` builds the per-player arrays from `skillcorner.pose` rows, `usual_bone_lengths` gives a player's bone lengths from a `BoneSource`, and `JointStatus` records where each cleaned joint came from. Each step is a module of the subpackage (`poses`, `glitches`, `gaps`, `bones`, `smoothing`, `method`), and every public name imports from `goalside.skillcorner.clean`.
 - `goalside.skillcorner.skeleton`: `TREE` and `ROOT`, the bones as a tree hanging from `midHip`, and `BODY_PARTS` and `PARTS`, each joint's body part.
 
 ### Dependencies
 
-- `scipy` (>=1.16.3), for the Savitzky–Golay fit and the cubic gap fill.
+- `scipy` (>=1.16.3), for the cubic gap fill.
 
 ## [0.1.0] - 2026-11-03
 
