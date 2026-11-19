@@ -6,7 +6,7 @@ Each release lists the table schema versions its converters write. A new schema 
 
 ## [Unreleased]
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2026-11-19
 
 A clean-up for body pose. No table schema changes: every converter writes the same schema versions as in 0.1.0.
 
