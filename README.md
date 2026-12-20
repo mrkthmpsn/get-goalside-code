@@ -5,7 +5,12 @@
 
 ## Status
 
-`goalside v0.2.0` adds a clean-up for body pose to the first release, `v0.1.0`, which loads SkillCorner's open data for 20 A-League matches (the Dynamic Events data, phases of play, match information, tracking, and body pose for two matches) into eleven table schemas, each at version 1, with functions for frames, coordinates, body orientation and movement, and plotting. Before 1.0, a minor release may change the Python API; a table's columns, types and meanings change only by adding a new schema version, listed in [CHANGELOG.md](CHANGELOG.md).
+The latest release is `goalside v0.3.0`. The package covers:
+
+- **SkillCorner's open data** for 20 A-League matches (the Dynamic Events data, phases of play, match information, tracking, and body pose for two matches), in eleven table schemas, with functions for frames, coordinates, body orientation and movement, a clean-up for body pose, and plotting.
+- **StatsBomb's open data** (competitions, match information and events), in five table schemas, added in `v0.3.0`.
+
+Every schema is at version 1. Before 1.0, a minor release may change the Python API; a table's columns, types and meanings change only by adding a new schema version, listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Installing
 
@@ -92,7 +97,7 @@ To convert a file from a local clone of SkillCorner's `opendata` repository, pas
 
 ## StatsBomb open data
 
-The `goalside.statsbomb` package loads StatsBomb's competitions, match information and events from its [`open-data`](https://github.com/hudl/open-data) repository. It is not in a release yet, so it needs a clone of `main`. Each data type has a module with download, convert and scan functions:
+The `goalside.statsbomb` package loads StatsBomb's competitions, match information and events from its [`open-data`](https://github.com/hudl/open-data) repository. Each data type has a module with download, convert and scan functions:
 
 - `goalside.statsbomb.competitions`: one file for the whole repository, converted into `statsbomb.competitions`, with one row per competition-season and the IDs that the matches functions take.
 - `goalside.statsbomb.matches`: one file per competition-season, converted into `statsbomb.matches`.

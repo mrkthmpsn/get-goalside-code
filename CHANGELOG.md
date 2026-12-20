@@ -6,6 +6,8 @@ Each release lists the table schema versions its converters write. A new schema 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
 StatsBomb's open data, as the second provider.
 
 ### Tables
@@ -93,5 +95,7 @@ Every table is partitioned into one folder per match, and tracking and pose also
 - `tzdata`, on Windows only, so that UTC timestamps read back as Python values.
 - `matplotlib` (3.11 or later), in the optional `plot` extra.
 
-[Unreleased]: https://github.com/mrkthmpsn/get-goalside-code/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/mrkthmpsn/get-goalside-code/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/mrkthmpsn/get-goalside-code/releases/tag/v0.3.0
+[0.2.0]: https://github.com/mrkthmpsn/get-goalside-code/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mrkthmpsn/get-goalside-code/releases/tag/v0.1.0

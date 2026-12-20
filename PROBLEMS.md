@@ -15,20 +15,20 @@ Entries are grouped under the earliest release that contains the problem, with t
 
 ### The README's pose clean-up example read a table it had not made
 
-- **Affected:** 0.2.0 and later.
+- **Affected:** 0.2.0.
 - **Found:** 2026-12-20, by the test that runs the README's code, on GitHub Actions.
 - **Problem:** the example under "Cleaning body pose" scanned the `skillcorner.pose` table, and nothing earlier in the README downloads or converts a match's pose.
 - **Effect:** the example raised a Polars `ComputeError` saying that no files were found, unless the reader had already converted the pose of match 1925299. No table or function is affected.
 - **Cause:** the example was tested on a data directory that already held the converted pose.
-- **Fix:** Open until the next release. On `main`, the example downloads and converts the 309-frame pose sample first.
+- **Fix:** 0.3.0, commit `76ba363`. The example downloads and converts the 309-frame pose sample first.
 
 ## [0.1.0] - 2026-11-03
 
 ### A download cut short was saved as complete
 
-- **Affected:** 0.1.0 and later.
+- **Affected:** 0.1.0 and 0.2.0.
 - **Found:** 2026-12-19, by a test against a local server that closed the connection after 400 of 1,000 bytes.
 - **Problem:** the `fetch` function in `goalside.io.fetch` did not compare the bytes received with the size the server stated. When a connection closed part-way, it renamed the `.part` file to its final name, and later downloads were skipped because the file was there.
 - **Effect:** the Dynamic Events, phases of play, `match.json`, tracking and 309-frame pose sample downloads could leave a shortened file. Full pose archives are checked against SkillCorner's SHA256, so they raised instead. Converting a shortened file raises an error in most cases, because the cut falls inside a line or a JSON value. A CSV cut exactly at the end of a line converts without an error, and its tables lack the rest of the match. No such file has been seen in SkillCorner's downloads. To check a table, compare its row count or its last period with the published file; if they differ, delete the file under `skillcorner/source/`, then download and convert it again.
 - **Cause:** Python's `http.client` raises for a short response when it is read in one call, and returns what arrived when it is read in chunks, as `fetch` does.
-- **Fix:** Open until the next release. Commit `2e22b03` fixes it on `main`, where `fetch` raises a `ConnectionError` and keeps the `.part` file, so the next call resumes it.
+- **Fix:** 0.3.0, commit `2e22b03`. The `fetch` function raises a `ConnectionError` and keeps the `.part` file, so the next call resumes it.
