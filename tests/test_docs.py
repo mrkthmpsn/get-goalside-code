@@ -5,8 +5,9 @@ temporary working directory, with ``GOALSIDE_DATA_DIR`` pointing at the test
 data cache. A file's first line says which data it needs:
 
 - ``<!-- needs: small -->``: the small files, every run;
-- ``<!-- needs: pose-sample -->``: the 309-frame pose sample, converted into
-  its own data directory, every run;
+- ``<!-- needs: pose-sample -->``: the small files and the 309-frame pose
+  sample, which the document's code downloads and converts in a data directory
+  of its own, every run;
 - ``<!-- needs: tracking -->``: match 1925299's tracking, with ``--run-large``;
 - ``<!-- needs: pose -->``: match 1925299's full body pose, with ``--run-large``.
 """
@@ -35,7 +36,7 @@ MATCH_ID = 1925299
 
 
 def needs(document):
-    """The data a document's code needs, from its first line; the README needs the small files."""
+    """The data a document's code needs, from its first line; the default is the small files."""
     first_line = document.read_text(encoding="utf-8").splitlines()[0]
     found = NEEDS.search(first_line)
     return found.group(1) if found else "small"

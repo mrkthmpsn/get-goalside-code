@@ -11,6 +11,17 @@ Entries are grouped under the earliest release that contains the problem, with t
 - **Cause:** why it happened, where that is known.
 - **Fix:** the release and commit that fixed it, with the schema version it added if it changed a table's columns, types or meanings, or "Open".
 
+## [0.2.0] - 2026-11-19
+
+### The README's pose clean-up example read a table it had not made
+
+- **Affected:** 0.2.0 and later.
+- **Found:** 2026-12-20, by the test that runs the README's code, on GitHub Actions.
+- **Problem:** the example under "Cleaning body pose" scanned the `skillcorner.pose` table, and nothing earlier in the README downloads or converts a match's pose.
+- **Effect:** the example raised a Polars `ComputeError` saying that no files were found, unless the reader had already converted the pose of match 1925299. No table or function is affected.
+- **Cause:** the example was tested on a data directory that already held the converted pose.
+- **Fix:** Open until the next release. On `main`, the example downloads and converts the 309-frame pose sample first.
+
 ## [0.1.0] - 2026-11-03
 
 ### A download cut short was saved as complete

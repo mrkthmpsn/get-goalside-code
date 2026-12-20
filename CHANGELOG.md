@@ -34,6 +34,7 @@ The SkillCorner converters write the same schema versions as in 0.2.0.
 
 ### Fixed
 
+- The README's pose clean-up example downloads and converts the pose sample it reads ([PROBLEMS.md](PROBLEMS.md)).
 - `fetch` raises a `ConnectionError` when a connection closes before the whole file has arrived. It saved the shortened file as complete ([PROBLEMS.md](PROBLEMS.md)).
 
 ## [0.2.0] - 2026-11-19

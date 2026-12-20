@@ -1,3 +1,4 @@
+<!-- needs: pose-sample -->
 # get-goalside-code
 
 `goalside` is a Python toolkit for loading and analysing football providers' open data. Loaded data is stored as Parquet tables with named, versioned schemas, so an analysis can state the `goalside` version and schemas it used and be reproduced from the same open data. It covers SkillCorner's open data and StatsBomb's.
@@ -144,13 +145,16 @@ The `goalside.skillcorner.facing` module gives the way a player's hips, shoulder
 
 ## Cleaning body pose
 
-SkillCorner's body pose is estimated from broadcast video one frame at a time, so joints jitter between frames, bones change length, and a few joints are far out. The `goalside.skillcorner.clean` module cleans one player's pose at a time, in a fixed order: it drops collapsed frames and glitches (joints whose movement between frames is far outside the normal range), fills gaps of up to 2 frames, fits each bone to the player's usual length, and smooths each joint with a Savitzky–Golay fit over 5 frames. `WORKING_METHOD` holds those settings, and `CleanMethod` holds every setting for variants.
+SkillCorner's body pose is estimated from broadcast video one frame at a time, so joints jitter between frames, bones change length, and a few joints are far out. The `goalside.skillcorner.clean` module cleans one player's pose at a time, in a fixed order: it drops collapsed frames and glitches (joints whose movement between frames is far outside the normal range), fills gaps of up to 2 frames, fits each bone to the player's usual length, and smooths each joint with a Savitzky–Golay fit over 5 frames. `WORKING_METHOD` holds those settings, and `CleanMethod` holds every setting for variants. This cleans the 309-frame pose sample (about 2 MB) from match 1925299, whose `match.json` the quick start converts:
 
 ```python
 import polars as pl
 
 from goalside.skillcorner.clean import WORKING_METHOD, BoneSource, clean_pose, player_poses, usual_bone_lengths
-from goalside.skillcorner.pose import scan_pose
+from goalside.skillcorner.pose import convert_pose, download_pose_sample, scan_pose
+
+sample = download_pose_sample()
+convert_pose(1925299, source=sample)
 
 poses = player_poses(scan_pose().filter(pl.col("match_id") == 1925299))
 for player_id in {pose.player_id for pose in poses}:
@@ -159,7 +163,7 @@ for player_id in {pose.player_id for pose in poses}:
     cleaned = [clean_pose(pose, WORKING_METHOD, lengths=lengths) for pose in match_poses]
 ```
 
-Each player's usual bone lengths come from a whole match of their pose, so a full match is read before cleaning; a match's pose is about 45 million rows, so filter the scan to the players and frames needed first. Each cleaned pose's `status` array says, per joint and frame, whether the position is as published, smoothed, filled across a gap, dropped or missing.
+The example takes each player's usual bone lengths from the sample. For a full match, take them from the whole match: download its pose with `download_pose_match(1925299)` (about 600 MB) and convert it with `convert_pose(1925299)`. Both write to the match's partition of the pose tables, so converting one replaces the other. A match's pose is about 45 million rows, so filter the scan to the players and frames needed first. Each cleaned pose's `status` array says, per joint and frame, whether the position is as published, smoothed, filled across a gap, dropped or missing.
 
 ## Plotting
 
