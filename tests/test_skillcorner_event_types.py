@@ -4,8 +4,8 @@ from enum import unique
 
 import pytest
 
+from goalside.coded_enum import CodedEnum
 from goalside.skillcorner.schemas import DYNAMIC_EVENTS, PHASES_OF_PLAY
-from goalside.skillcorner.event_types import CodedEnum
 from goalside.skillcorner.event_types import (
     DYNAMIC_EVENTS_TYPE_COLUMNS,
     PHASES_OF_PLAY_TYPE_COLUMNS,

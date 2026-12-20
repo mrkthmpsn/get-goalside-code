@@ -30,6 +30,16 @@ def test_write_parquet_writes_footer_keys(make_schema, joints_table, tmp_path):
     assert pq.read_table(path).equals(joints_table)
 
 
+def test_footer_without_a_match_id(make_schema, joints_table, tmp_path):
+    many_matches = {key: value for key, value in FOOTER.items() if key != "match_id"}
+    expected = {key: value for key, value in EXPECTED_FOOTER.items() if key != b"match_id"}
+    path = write_parquet(joints_table, tmp_path / "b.parquet", make_schema(), **many_matches)
+    assert footer(path) == expected
+    with ParquetTableWriter(tmp_path / "c.parquet", make_schema(), **many_matches) as writer:
+        writer.write(joints_table)
+    assert footer(tmp_path / "c.parquet") == expected
+
+
 def test_streaming_writer_writes_footer_keys_and_one_row_group_per_write(
     make_schema, joints_table, tmp_path
 ):

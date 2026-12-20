@@ -1,11 +1,11 @@
 """Writing tables to Parquet with their schema, version and credit in the footer,
 and reading row group statistics back from the footer.
 
-Every file carries six footer keys: ``goalside.schema``,
+Every file carries the footer keys ``goalside.schema``,
 ``goalside.schema_version`` and ``goalside.version``, which name the table
-schema and the package version that wrote it, and ``source``, ``match_id`` and
-``credit``, which name the source file, the match and the data's required
-credit.
+schema and the package version that wrote it, and ``source`` and ``credit``,
+which name the source file and the data's required credit. A file that holds one
+match also carries ``match_id``.
 """
 
 from os import PathLike
@@ -22,29 +22,32 @@ PART_FILE = "part-0.parquet"
 
 
 def footer_metadata(
-    schema: TableSchema, *, source: str, match_id: int, credit: str
+    schema: TableSchema, *, source: str, match_id: int | None = None, credit: str
 ) -> dict[str, str]:
-    """Build the six footer keys for one file of a table.
+    """Build the footer keys for one file of a table.
 
     Args:
         schema: The table's schema, which gives ``goalside.schema`` and
             ``goalside.schema_version``.
         source: The source file name.
-        match_id: The match the file holds.
+        match_id: The match the file holds, or ``None`` for a file that holds
+            many matches, which leaves the key out.
         credit: The data credit the provider requires.
 
     Returns:
         Dict of footer key to string value, with ``goalside.version`` set to
         the installed package's version.
     """
-    return {
+    metadata = {
         "goalside.schema": schema.name,
         "goalside.schema_version": str(schema.version),
         "goalside.version": goalside.__version__,
         "source": source,
-        "match_id": str(match_id),
         "credit": credit,
     }
+    if match_id is not None:
+        metadata["match_id"] = str(match_id)
+    return metadata
 
 
 def write_parquet(
@@ -53,7 +56,7 @@ def write_parquet(
     schema: TableSchema,
     *,
     source: str,
-    match_id: int,
+    match_id: int | None = None,
     credit: str,
     compression: str = "zstd",
 ) -> Path:
@@ -67,7 +70,7 @@ def write_parquet(
         path: The file to write, usually from ``partition_path``.
         schema: The table's schema.
         source: The source file name, for the footer.
-        match_id: The match ID, for the footer.
+        match_id: The match ID, for the footer, or ``None`` for a file of many matches.
         credit: The data credit, for the footer.
         compression: Parquet compression codec, such as ``"zstd"``.
 
@@ -99,7 +102,7 @@ class ParquetTableWriter:
             existing file is replaced.
         schema: The table schema every written table must match.
         source: The source file name, for the footer.
-        match_id: The match ID, for the footer.
+        match_id: The match ID, for the footer, or ``None`` for a file of many matches.
         credit: The data credit, for the footer.
         compression: Parquet compression codec, such as ``"zstd"``.
     """
@@ -110,7 +113,7 @@ class ParquetTableWriter:
         schema: TableSchema,
         *,
         source: str,
-        match_id: int,
+        match_id: int | None = None,
         credit: str,
         compression: str = "zstd",
     ) -> None:

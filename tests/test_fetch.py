@@ -1,5 +1,6 @@
 """Downloads through a resumable .part file, hashing, and Git LFS pointer detection."""
 
+import gzip
 import hashlib
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -85,6 +86,64 @@ def test_fetch_without_a_part_file_sends_no_range(tmp_path, server):
     url = f"http://127.0.0.1:{server.server_port}/archive.zip"
     fetch(url, tmp_path / "archive.zip")
     assert server.requests == [None]
+
+
+class FixedHandler(BaseHTTPRequestHandler):
+    """Serves the server's ``body`` with its ``response_headers``, at any path."""
+
+    def do_GET(self):
+        encoding, byte_range = self.headers.get("Accept-Encoding"), self.headers.get("Range")
+        self.server.requests.append((encoding, byte_range))
+        self.send_response(200)
+        for name, value in self.server.response_headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(self.server.body)
+
+    def log_message(self, *args):
+        """Keep the server's request log out of the test output."""
+
+
+@pytest.fixture
+def fixed_server():
+    """A local HTTP server whose ``body`` and ``response_headers`` the test sets."""
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), FixedHandler)
+    httpd.requests = []
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield httpd
+    httpd.shutdown()
+    httpd.server_close()
+
+
+@pytest.mark.parametrize("server_compresses", [True, False])
+def test_compressed_fetch_writes_a_gzip_file(tmp_path, fixed_server, server_compresses):
+    if server_compresses:
+        fixed_server.body = gzip.compress(BODY)
+        fixed_server.response_headers = {"Content-Encoding": "gzip"}
+    else:
+        fixed_server.body = BODY
+        fixed_server.response_headers = {}
+    fixed_server.response_headers["Content-Length"] = str(len(fixed_server.body))
+    dest = tmp_path / "events.json.gz"
+    (tmp_path / "events.json.gz.part").write_bytes(b"left from a failed download")
+    fetch(f"http://127.0.0.1:{fixed_server.server_port}/events.json", dest, compressed=True)
+    assert gzip.decompress(dest.read_bytes()) == BODY
+    assert fixed_server.requests == [("gzip", None)]
+
+
+@pytest.mark.parametrize("compressed", [True, False])
+def test_a_download_cut_short_raises_and_leaves_only_the_part_file(
+    tmp_path, fixed_server, compressed
+):
+    fixed_server.body = BODY[:1000]
+    fixed_server.response_headers = {"Content-Length": str(len(BODY))}
+    dest = tmp_path / "events.json"
+    url = f"http://127.0.0.1:{fixed_server.server_port}/events.json"
+    with pytest.raises(ConnectionError, match=f"1000 of {len(BODY)} bytes"):
+        fetch(url, dest, compressed=compressed)
+    assert not dest.exists()
+    assert (tmp_path / "events.json.part").exists()
 
 
 def test_sha256_of_a_file(tmp_path):

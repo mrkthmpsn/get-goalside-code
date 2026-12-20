@@ -1,5 +1,6 @@
 """Downloading files over HTTP, hashing them, and recognising Git LFS pointer files."""
 
+import gzip
 import hashlib
 import urllib.request
 from os import PathLike
@@ -11,7 +12,7 @@ CHUNK_BYTES = 1 << 20
 PARTIAL_CONTENT = 206
 
 
-def fetch(url: str, dest: str | PathLike[str]) -> Path:
+def fetch(url: str, dest: str | PathLike[str], *, compressed: bool = False) -> Path:
     """Download a URL to a file, through a ``.part`` file renamed once complete.
 
     A download that fails part-way leaves only the ``.part`` file, so a file at
@@ -24,22 +25,39 @@ def fetch(url: str, dest: str | PathLike[str]) -> Path:
     Args:
         url: The URL to download.
         dest: The file to write.
+        compressed: Ask the server for a gzip-compressed response and write
+            ``dest`` as a gzip file. A response that arrives uncompressed is
+            compressed as it is written. The download starts from the
+            beginning each time.
 
     Returns:
         ``dest`` as a ``Path``.
+
+    Raises:
+        ConnectionError: If the connection closes before the number of bytes
+            the server stated has arrived. The ``.part`` file is kept.
     """
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     partial = dest.with_name(dest.name + ".part")
-    resume_from = partial.stat().st_size if partial.exists() else 0
+    resume_from = partial.stat().st_size if partial.exists() and not compressed else 0
     request = urllib.request.Request(url)
+    if compressed:
+        request.add_header("Accept-Encoding", "gzip")
     if resume_from:
         request.add_header("Range", f"bytes={resume_from}-")
     with urllib.request.urlopen(request) as response:
         resumed = resume_from > 0 and response.getcode() == PARTIAL_CONTENT
-        with partial.open("ab" if resumed else "wb") as out:
+        arrives_compressed = response.headers.get("Content-Encoding") == "gzip"
+        opener = gzip.open if compressed and not arrives_compressed else open
+        received = 0
+        with opener(partial, "ab" if resumed else "wb") as out:
             while chunk := response.read(CHUNK_BYTES):
                 out.write(chunk)
+                received += len(chunk)
+        stated = response.headers.get("Content-Length")
+    if stated is not None and received != int(stated):
+        raise ConnectionError(f"{url}: {received} of {stated} bytes arrived")
     partial.replace(dest)
     return dest
 

@@ -14,8 +14,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.csv as pv
 
+from goalside.coded_enum import CodedEnum
 from goalside.skillcorner.schemas import CLOCK, INT
-from goalside.skillcorner.event_types import CodedEnum
 
 
 def read_typed_csv(source: str | PathLike[str], columns: pa.Schema, match_id: int) -> pa.Table:

@@ -11,7 +11,7 @@ from enum import unique
 import numpy as np
 import polars as pl
 
-from goalside.skillcorner.event_types import CodedEnum
+from goalside.coded_enum import CodedEnum
 from goalside.skillcorner.skeleton import BODY_PARTS, JOINTS, PARTS
 
 JOINT_INDEX = {joint: i for i, joint in enumerate(JOINTS)}
