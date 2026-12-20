@@ -11,6 +11,11 @@ under that provider's terms.
 SkillCorner's open data belongs to SkillCorner, and SkillCorner must be
 credited in anything published from it.
 
+StatsBomb's open data belongs to StatsBomb and is used under the StatsBomb
+Public Data User Agreement (LICENSE.pdf in https://github.com/hudl/open-data).
+It requires published analysis to credit StatsBomb and use its logo, and bars
+passing the data on to third parties and commercial use.
+
 src/goalside/skillcorner/jsonl.py adapts iter_sample and iter_match, and
 src/goalside/skillcorner/skeleton.py adapts JOINTS and SKELETON, from
 src/data/pose_loading.py in SkillCorner's opendata repository

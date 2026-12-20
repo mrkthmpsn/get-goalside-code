@@ -11,4 +11,13 @@ Entries are grouped under the earliest release that contains the problem, with t
 - **Cause:** why it happened, where that is known.
 - **Fix:** the release and commit that fixed it, with the schema version it added if it changed a table's columns, types or meanings, or "Open".
 
-No released version has a recorded problem yet.
+## [0.1.0] - 2026-11-03
+
+### A download cut short was saved as complete
+
+- **Affected:** 0.1.0 and later.
+- **Found:** 2026-12-19, by a test against a local server that closed the connection after 400 of 1,000 bytes.
+- **Problem:** the `fetch` function in `goalside.io.fetch` did not compare the bytes received with the size the server stated. When a connection closed part-way, it renamed the `.part` file to its final name, and later downloads were skipped because the file was there.
+- **Effect:** the Dynamic Events, phases of play, `match.json`, tracking and 309-frame pose sample downloads could leave a shortened file. Full pose archives are checked against SkillCorner's SHA256, so they raised instead. Converting a shortened file raises an error in most cases, because the cut falls inside a line or a JSON value. A CSV cut exactly at the end of a line converts without an error, and its tables lack the rest of the match. No such file has been seen in SkillCorner's downloads. To check a table, compare its row count or its last period with the published file; if they differ, delete the file under `skillcorner/source/`, then download and convert it again.
+- **Cause:** Python's `http.client` raises for a short response when it is read in one call, and returns what arrived when it is read in chunks, as `fetch` does.
+- **Fix:** Open until the next release. Commit `2e22b03` fixes it on `main`, where `fetch` raises a `ConnectionError` and keeps the `.part` file, so the next call resumes it.

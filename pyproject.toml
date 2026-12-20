@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Mark Thompson" }]
-keywords = ["football", "soccer", "sports analytics", "tracking data", "body pose", "skillcorner", "parquet"]
+keywords = ["football", "soccer", "sports analytics", "tracking data", "body pose", "skillcorner", "statsbomb", "parquet"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",

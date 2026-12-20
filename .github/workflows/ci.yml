@@ -30,11 +30,12 @@ jobs:
           version: "0.13.0"
           python-version: "3.12"
           enable-cache: true
-      # the open-data files the tests download, about 5 MB, kept under one key since the published files stay the same
+      # the open-data files the tests download, about 6 MB, kept under one key since the
+      # published files stay the same; raise the number when the tests need another file
       - uses: actions/cache@v4
         with:
           path: .pytest_cache/d/goalside-data
-          key: goalside-test-data-${{ runner.os }}-v1
+          key: goalside-test-data-${{ runner.os }}-v2
       - run: uv sync --locked
       - run: uv run pytest
 

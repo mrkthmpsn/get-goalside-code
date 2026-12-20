@@ -1,6 +1,6 @@
 # get-goalside-code
 
-`goalside` is a Python toolkit for loading and analysing football providers' open data. Loaded data is stored as Parquet tables with named, versioned schemas, so an analysis can state the `goalside` version and schemas it used and be reproduced from the same open data. SkillCorner's open data is the first provider covered.
+`goalside` is a Python toolkit for loading and analysing football providers' open data. Loaded data is stored as Parquet tables with named, versioned schemas, so an analysis can state the `goalside` version and schemas it used and be reproduced from the same open data. It covers SkillCorner's open data and StatsBomb's.
 
 ## Status
 
@@ -89,9 +89,54 @@ The convert functions write each table as Parquet files under the data directory
 
 To convert a file from a local clone of SkillCorner's `opendata` repository, pass its path as `source`, as in `convert_dynamic_events(1925299, source="opendata/data/matches/1925299/1925299_dynamic_events.csv")`.
 
+## StatsBomb open data
+
+The `goalside.statsbomb` package loads StatsBomb's competitions, match information and events from its [`open-data`](https://github.com/hudl/open-data) repository. It is not in a release yet, so it needs a clone of `main`. Each data type has a module with download, convert and scan functions:
+
+- `goalside.statsbomb.competitions`: one file for the whole repository, converted into `statsbomb.competitions`, with one row per competition-season and the IDs that the matches functions take.
+- `goalside.statsbomb.matches`: one file per competition-season, converted into `statsbomb.matches`.
+- `goalside.statsbomb.events`: one file per match (about 3 MB, stored compressed at about 0.3 MB), converted into `statsbomb.events` (one row per event, of every type), `statsbomb.related_events` (the links between events) and `statsbomb.shot_freeze_frames` (players' positions at each shot).
+
+This loads one match, joins each shot to the goalkeeper event it is linked to, and gives the time between the two:
+
+```python
+import polars as pl
+
+from goalside.statsbomb.event_types import EventType
+from goalside.statsbomb.events import (
+    convert_events,
+    download_events,
+    scan_events,
+    scan_related_events,
+)
+
+download_events(3749079)
+convert_events(3749079)
+
+in_match = pl.col("match_id") == 3749079
+events = scan_events().filter(in_match)
+shots = events.filter(pl.col("type_id") == EventType.SHOT.id).select(
+    pl.col("id").alias("event_id"), "player_name", "shot_outcome_name", "shot_end_location_z", "timestamp"
+)
+keeper_events = events.filter(pl.col("type_id") == EventType.GOALKEEPER.id).select(
+    pl.col("id").alias("related_event_id"), pl.col("timestamp").alias("keeper_timestamp")
+)
+shots_to_keeper = (
+    shots.join(scan_related_events().filter(in_match), on="event_id")
+    .join(keeper_events, on="related_event_id")
+    .with_columns((pl.col("keeper_timestamp") - pl.col("timestamp")).alias("time_to_keeper"))
+    .collect()
+)
+print(shots_to_keeper)
+```
+
+StatsBomb updates its published files, so `goalside` downloads from one fixed commit of the repository, `OPEN_DATA_COMMIT` in `goalside.statsbomb.constants`, and a `goalside` version therefore fixes the data as well as the code. Pass another commit's full SHA as `commit` to use that one. The files go into `statsbomb/source/<commit>/` under the data directory, the tables into `statsbomb/tables/`, and each table's Parquet footer names the commit. [docs/statsbomb-data.md](docs/statsbomb-data.md) lists properties of the published data that change what an analysis finds, such as a deflected shot's `duration` usually stopping at the block.
+
+Line-ups, managers and StatsBomb 360 data are not loaded.
+
 ## Frames and coordinates
 
-SkillCorner numbers tracking, Dynamic Events and phases of play frames at 10 fps and body pose frames at 25 fps. The `pose_frame` and `tracking_frame` functions in `goalside.skillcorner.frames` convert between the two, and its `pose_tracking_rows` function keeps the rows of a tracking table at the instants that have a pose frame, every 200 ms. 
+This section and the two after it cover SkillCorner's tables. SkillCorner numbers tracking, Dynamic Events and phases of play frames at 10 fps and body pose frames at 25 fps. The `pose_frame` and `tracking_frame` functions in `goalside.skillcorner.frames` convert between the two, and its `pose_tracking_rows` function keeps the rows of a tracking table at the instants that have a pose frame, every 200 ms. 
 
 Positions are in metres from the centre spot, with x along the length of the pitch and y across it, as SkillCorner's [opendata README](https://github.com/SkillCorner/opendata) describes in its Tracking Data Description. The Dynamic Events and phases of play data give positions as if the acting team always attacks towards positive x, while tracking and pose use one set of coordinates for the whole match; the `to_pitch_frame` function converts a scan of `skillcorner.dynamic_events` into tracking's frame, as `to_pitch_frame(events, DYNAMIC_EVENTS_COORDINATES)`, and with `PHASES_OF_PLAY_COORDINATES` it does the same for phases. The stored tables keep SkillCorner's own frames. 
 
@@ -145,7 +190,11 @@ figure, ax = pitch.draw()
 
 ## Crediting the data
 
-SkillCorner's open data belongs to SkillCorner, and SkillCorner must be credited in anything published from it, such as a chart, a paper or a post. This repository's licence covers its code only.
+SkillCorner's open data belongs to SkillCorner, and SkillCorner must be credited in anything published from it, such as a chart, a paper or a post.
+
+StatsBomb's open data belongs to StatsBomb, and its [user agreement](https://github.com/hudl/open-data/blob/master/LICENSE.pdf) requires published analysis to credit StatsBomb and use its logo, which is in the media pack linked from the `open-data` README. It also bars passing the data on to others, which includes converted tables, and commercial use of the data or analysis derived from it.
+
+This repository's licence covers its code only.
 
 ## Licence
 

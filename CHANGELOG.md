@@ -6,6 +6,36 @@ Each release lists the table schema versions its converters write. A new schema 
 
 ## [Unreleased]
 
+StatsBomb's open data, as the second provider.
+
+### Tables
+
+| Schema | Version | Columns | Partitions | One row per |
+| --- | --- | --- | --- | --- |
+| `statsbomb.competitions` | 1 | 12 | none | competition-season |
+| `statsbomb.matches` | 1 | 38 | `competition_id`, `season_id` | match |
+| `statsbomb.events` | 1 | 153 | `match_id` | event, of every type |
+| `statsbomb.related_events` | 1 | 2 | `match_id` | link from one event to another |
+| `statsbomb.shot_freeze_frames` | 1 | 9 | `match_id` | player in a shot's freeze frame |
+
+The SkillCorner converters write the same schema versions as in 0.2.0.
+
+### Added
+
+- `goalside.statsbomb.competitions`, `goalside.statsbomb.matches` and `goalside.statsbomb.events`: download, convert and scan functions for StatsBomb's competitions, match information and events. Files come from one fixed commit of StatsBomb's `open-data` repository, `OPEN_DATA_COMMIT`, or another passed as `commit`.
+- `goalside.statsbomb.event_types`: an enum for each coded column of the event tables, which the converter checks every ID and label against.
+- `docs/statsbomb-data.md`: properties of StatsBomb's published data that change what an analysis finds, and its terms of use.
+- `goalside.io.fetch.fetch` takes `compressed=True`, which requests a gzip-compressed response and writes a gzip file.
+
+### Changed
+
+- `match_id` is optional in `write_parquet`, `ParquetTableWriter` and `footer_metadata`, and is left out of the footer of a file that holds many matches.
+- `CodedEnum` is defined in `goalside.coded_enum`, and still imports from `goalside.skillcorner.event_types`.
+
+### Fixed
+
+- `fetch` raises a `ConnectionError` when a connection closes before the whole file has arrived. It saved the shortened file as complete ([PROBLEMS.md](PROBLEMS.md)).
+
 ## [0.2.0] - 2026-11-19
 
 A clean-up for body pose. No table schema changes: every converter writes the same schema versions as in 0.1.0.
