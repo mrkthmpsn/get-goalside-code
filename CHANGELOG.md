@@ -6,6 +6,12 @@ Each release lists the table schema versions its converters write. A new schema 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+An analysis module for a team's block, for any provider.
+
+The converters write the same schema versions as in 0.3.0.
+
 ### Added
 
 - `goalside.block`: a team's block at one moment from its players' positions, for any provider. `team_block` gives the defensive line, midpoint, front line and two sides as a `Block`, by the `"simple"` definition (halfway between the two outermost players at each end and side) or the `"outermost"` one (at the outermost player). `zone` places a point in one of four zones along the pitch and three across it, `distance_outside` gives its distance outside the convex hull of the players, and `scaled` moves it onto a reference block, with the pitch's half-length and half-width as arguments.
@@ -99,7 +105,8 @@ Every table is partitioned into one folder per match, and tracking and pose also
 - `tzdata`, on Windows only, so that UTC timestamps read back as Python values.
 - `matplotlib` (3.11 or later), in the optional `plot` extra.
 
-[Unreleased]: https://github.com/mrkthmpsn/get-goalside-code/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/mrkthmpsn/get-goalside-code/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/mrkthmpsn/get-goalside-code/releases/tag/v0.4.0
 [0.3.0]: https://github.com/mrkthmpsn/get-goalside-code/releases/tag/v0.3.0
 [0.2.0]: https://github.com/mrkthmpsn/get-goalside-code/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mrkthmpsn/get-goalside-code/releases/tag/v0.1.0
