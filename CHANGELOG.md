@@ -6,6 +6,10 @@ Each release lists the table schema versions its converters write. A new schema 
 
 ## [Unreleased]
 
+### Added
+
+- `goalside.block`: a team's block at one moment from its players' positions, for any provider. `team_block` gives the defensive line, midpoint, front line and two sides as a `Block`, by the `"simple"` definition (halfway between the two outermost players at each end and side) or the `"outermost"` one (at the outermost player). `zone` places a point in one of four zones along the pitch and three across it, `distance_outside` gives its distance outside the convex hull of the players, and `scaled` moves it onto a reference block, with the pitch's half-length and half-width as arguments.
+
 ## [0.3.0] - 2026-12-20
 
 StatsBomb's open data, as the second provider.

@@ -197,6 +197,31 @@ pitch = Pitch(
 figure, ax = pitch.draw()
 ```
 
+## A team's block
+
+The `goalside.block` module draws a team's block at one moment from its players' positions, and places a point, such as where an event happened, against it. Positions are x and y in metres from the centre spot with the team's own goal at negative x, so any provider's positions can be used once they are turned that way; SkillCorner's tracking positions are turned by negating both x and y in the periods in which the team attacks right to left.
+
+The `team_block` function gives the block's defensive line, midpoint and front line along the pitch and its right and left sides across it. By default (`definition="simple"`) the defensive line is halfway between the two deepest players, the front line halfway between the two furthest forward, the midpoint halfway between those two lines, and each side halfway between the two widest players on that side; `definition="outermost"` puts the lines and sides at the single deepest, furthest forward and widest players. The `zone` function says which of four zones along the pitch and three across it a point is in, `distance_outside` gives its distance in metres outside the convex hull of the players, 0 inside it, and `scaled` moves it onto a reference block, such as the median block over many moments, keeping its share of the way between the markers either side of it (the goal lines, the block's lines and sides, and the touchlines of a 105 by 68 m pitch unless another size is given). This places a point against a team in a 4-4-2:
+
+```python
+import numpy as np
+
+from goalside.block import ACROSS_ZONES, ALONG_ZONES, Block, distance_outside, scaled, team_block, zone
+
+positions = np.array([
+    [-30.0, -25.0], [-32.0, -8.0], [-31.0, 8.0], [-29.0, 24.0],
+    [-15.0, -20.0], [-17.0, -6.0], [-16.0, 6.0], [-14.0, 21.0],
+    [0.0, -5.0], [2.0, 6.0],
+])
+block = team_block(positions)
+print(block)  # lines at -31.5, -15.25 and 1.0, sides at -22.5 and 22.5
+
+event_zone = zone(-22.0, 28.0, block)
+print(ALONG_ZONES[event_zone.along], ACROSS_ZONES[event_zone.across])  # back half, left of the block
+print(distance_outside(-22.0, 28.0, positions))  # about 5.3 m
+print(scaled(-22.0, 28.0, block, Block(-35.0, -20.0, -5.0, -24.0, 24.0)))  # about (-26.2, 28.8)
+```
+
 ## Crediting the data
 
 SkillCorner's open data belongs to SkillCorner, and SkillCorner must be credited in anything published from it, such as a chart, a paper or a post.
