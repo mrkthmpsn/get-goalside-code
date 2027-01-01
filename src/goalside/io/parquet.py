@@ -22,7 +22,7 @@ PART_FILE = "part-0.parquet"
 
 
 def footer_metadata(
-    schema: TableSchema, *, source: str, match_id: int | None = None, credit: str
+    schema: TableSchema, *, source: str, match_id: int | str | None = None, credit: str
 ) -> dict[str, str]:
     """Build the footer keys for one file of a table.
 
@@ -30,8 +30,8 @@ def footer_metadata(
         schema: The table's schema, which gives ``goalside.schema`` and
             ``goalside.schema_version``.
         source: The source file name.
-        match_id: The match the file holds, or ``None`` for a file that holds
-            many matches, which leaves the key out.
+        match_id: The match the file holds, as an integer or string ID, or ``None``
+            for a file that holds many matches, which leaves the key out.
         credit: The data credit the provider requires.
 
     Returns:
@@ -56,7 +56,7 @@ def write_parquet(
     schema: TableSchema,
     *,
     source: str,
-    match_id: int | None = None,
+    match_id: int | str | None = None,
     credit: str,
     compression: str = "zstd",
 ) -> Path:
@@ -113,7 +113,7 @@ class ParquetTableWriter:
         schema: TableSchema,
         *,
         source: str,
-        match_id: int | None = None,
+        match_id: int | str | None = None,
         credit: str,
         compression: str = "zstd",
     ) -> None:
