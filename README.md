@@ -5,12 +5,12 @@
 
 ## Status
 
-The latest release is `goalside v0.4.0`. The package covers:
+The latest release is `goalside v0.5.0`. The package covers:
 
 - **SkillCorner's open data** for 20 A-League matches (the Dynamic Events data, phases of play, match information, tracking, and body pose for two matches), in eleven table schemas, with functions for frames, coordinates, body orientation and movement, a clean-up for body pose, and plotting.
 - **StatsBomb's open data** (competitions, match information and events), in five table schemas, added in `v0.3.0`.
-- **The DFL's open data** for seven Bundesliga and 2. Bundesliga matches (position data and match information), in five table schemas, not yet released.
 - **A team's block** at one moment from its players' positions, for any provider, with a point's zone, its distance outside the players' convex hull and its position scaled onto a reference block, added in `v0.4.0`.
+- **The DFL's open data** for seven Bundesliga and 2. Bundesliga matches (position data and match information), in five table schemas, added in `v0.5.0`.
 
 Every schema is at version 1. Before 1.0, a minor release may change the Python API; a table's columns, types and meanings change only by adding a new schema version, listed in [CHANGELOG.md](CHANGELOG.md).
 
