@@ -1,4 +1,113 @@
 {
+  "dfl.match_players v1": {
+    "columns": [
+      ["TeamId", "string", true],
+      ["PersonId", "string", true],
+      ["ShirtNumber", "int32", true],
+      ["FirstName", "string", true],
+      ["LastName", "string", true],
+      ["Shortname", "string", true],
+      ["Starting", "bool", true],
+      ["PlayingPosition", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["TeamLeader", "bool", true]
+    ],
+    "partitions": [
+      ["match_id", "string", true]
+    ]
+  },
+  "dfl.match_referees v1": {
+    "columns": [
+      ["PersonId", "string", true],
+      ["Role", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["FirstName", "string", true],
+      ["LastName", "string", true],
+      ["Shortname", "string", true]
+    ],
+    "partitions": [
+      ["match_id", "string", true]
+    ]
+  },
+  "dfl.match_teams v1": {
+    "columns": [
+      ["TeamId", "string", true],
+      ["TeamName", "string", true],
+      ["Role", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["PlayerShirtType", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["PlayerShirtMainColor", "string", true],
+      ["PlayerShirtSecondaryColor", "string", true],
+      ["PlayerShirtNumberColor", "string", true],
+      ["LineUp", "dictionary<values=string, indices=int32, ordered=0>", true]
+    ],
+    "partitions": [
+      ["match_id", "string", true]
+    ]
+  },
+  "dfl.matches v1": {
+    "columns": [
+      ["TypeOfSport", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["CompetitionName", "string", true],
+      ["CompetitionId", "string", true],
+      ["Host", "string", true],
+      ["Type", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["MatchDay", "int32", true],
+      ["Season", "string", true],
+      ["SeasonId", "string", true],
+      ["PlannedKickoffTime", "timestamp[ms, tz=UTC]", true],
+      ["KickoffTime", "timestamp[ms, tz=UTC]", true],
+      ["DlProviderId", "string", true],
+      ["MatchTitle", "string", true],
+      ["HomeTeamName", "string", true],
+      ["HomeTeamId", "string", true],
+      ["GuestTeamName", "string", true],
+      ["GuestTeamId", "string", true],
+      ["Result", "string", true],
+      ["Country", "string", true],
+      ["StadiumId", "string", true],
+      ["StadiumName", "string", true],
+      ["StadiumAddress", "string", true],
+      ["NeutralVenue", "bool", true],
+      ["Roof", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["Floodlight", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["Temperature", "int32", true],
+      ["AirHumidity", "int32", true],
+      ["AirPressure", "int32", true],
+      ["PitchErosion", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["NumberOfSpectators", "int32", true],
+      ["StadiumCapacity", "int32", true],
+      ["Precipitation", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["SoldOut", "bool", true],
+      ["PitchX", "float", true],
+      ["PitchY", "float", true],
+      ["TotalTimeFirstHalf", "duration[ms]", true],
+      ["TotalTimeSecondHalf", "duration[ms]", true],
+      ["PlayingTimeFirstHalf", "duration[ms]", true],
+      ["PlayingTimeSecondHalf", "duration[ms]", true]
+    ],
+    "partitions": [
+      ["match_id", "string", true]
+    ]
+  },
+  "dfl.positions v1": {
+    "columns": [
+      ["GameSection", "dictionary<values=string, indices=int32, ordered=0>", true],
+      ["TeamId", "string", true],
+      ["PersonId", "string", true],
+      ["N", "int32", true],
+      ["T", "timestamp[ms, tz=UTC]", true],
+      ["X", "float", true],
+      ["Y", "float", true],
+      ["Z", "float", true],
+      ["D", "float", true],
+      ["S", "float", true],
+      ["A", "float", true],
+      ["M", "int32", true],
+      ["BallPossession", "int32", true],
+      ["BallStatus", "int32", true]
+    ],
+    "partitions": [
+      ["match_id", "string", true]
+    ]
+  },
   "skillcorner.dynamic_events v1": {
     "columns": [
       ["event_id", "string", true],

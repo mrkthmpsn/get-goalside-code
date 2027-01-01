@@ -28,6 +28,7 @@ NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 PROVIDER_SCHEMA_MODULES: list[str] = [
     "goalside.skillcorner.schemas",
     "goalside.statsbomb.schemas",
+    "goalside.dfl.schemas",
 ]
 
 

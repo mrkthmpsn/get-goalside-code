@@ -1,9 +1,12 @@
-"""The ``--run-large`` option, the directory test downloads are cached in, and a
-synthetic table schema with a table in its columns.
+"""The ``--run-large`` option, the directory test downloads are cached in, the
+folder of the DFL's files, and a synthetic table schema with a table in its
+columns.
 
 Tests marked ``large`` need a large download, such as a match's tracking
 (about 100 MB) or a full body pose archive (about 600 MB), and are skipped
-unless pytest runs with ``--run-large``.
+unless pytest runs with ``--run-large``. Tests of the DFL's published files
+need them downloaded by hand, since figshare's download host refuses scripts,
+and are skipped unless ``GOALSIDE_DFL_SOURCE_DIR`` names their folder.
 """
 
 import os
@@ -17,6 +20,7 @@ from goalside.schemas import TableSchema
 pytest_plugins = ["pytester"]
 
 TEST_DATA_DIR_ENV = "GOALSIDE_TEST_DATA_DIR"
+DFL_SOURCE_DIR_ENV = "GOALSIDE_DFL_SOURCE_DIR"
 
 # Plots are drawn without a display, so a test never opens a window.
 os.environ.setdefault("MPLBACKEND", "Agg")
@@ -57,6 +61,22 @@ def test_data_dir(pytestconfig) -> Path:
         path.mkdir(parents=True, exist_ok=True)
         return path
     return pytestconfig.cache.mkdir("goalside-data")
+
+
+@pytest.fixture(scope="session")
+def dfl_source_dir() -> Path:
+    """The folder holding the DFL's 21 figshare files, from ``GOALSIDE_DFL_SOURCE_DIR``.
+
+    The test is skipped when the variable is unset or empty, or names a folder
+    holding no DFL match information file.
+    """
+    folder = os.environ.get(DFL_SOURCE_DIR_ENV)
+    if not folder:
+        pytest.skip(f"needs {DFL_SOURCE_DIR_ENV}, a folder of the DFL's figshare files")
+    path = Path(folder).resolve()
+    if not any(path.glob("DFL_02_01_matchinformation_*.xml")):
+        pytest.skip(f"{DFL_SOURCE_DIR_ENV} names {path}, which holds no DFL files")
+    return path
 
 
 @pytest.fixture
