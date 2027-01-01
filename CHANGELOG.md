@@ -6,6 +6,29 @@ Each release lists the table schema versions its converters write. A new schema 
 
 ## [Unreleased]
 
+The DFL's open data, as the third provider: position data and match information from the IDSSE dataset's seven Bundesliga and 2. Bundesliga matches.
+
+### Tables
+
+| Schema | Version | Columns | Partitions | One row per |
+| --- | --- | --- | --- | --- |
+| `dfl.positions` | 1 | 14 | `match_id` | object per frame: player, referee or ball |
+| `dfl.matches` | 1 | 38 | `match_id` | match |
+| `dfl.match_teams` | 1 | 8 | `match_id` | team in a match |
+| `dfl.match_players` | 1 | 9 | `match_id` | player in a match's squad |
+| `dfl.match_referees` | 1 | 5 | `match_id` | match official |
+
+The SkillCorner and StatsBomb converters write the same schema versions as in 0.4.0.
+
+### Added
+
+- `goalside.dfl.positions` and `goalside.dfl.match_information`: convert and scan functions for the DFL's position data and match information. figshare's download host refuses scripts, so the files are downloaded by hand and read from `dfl/source/` under the data directory or from a folder passed as `source`. Columns keep the DFL's attribute names, and `match_id` partitions hold the DFL's string IDs, such as `match_id=DFL-MAT-J03WOH`.
+- `docs/dfl-data.md`: properties of the DFL's published data that change what an analysis finds, and its licence.
+
+### Changed
+
+- `goalside.io.parquet`'s writers take a string `match_id` as well as an integer.
+
 ## [0.4.0] - 2026-12-24
 
 An analysis module for a team's block, for any provider.

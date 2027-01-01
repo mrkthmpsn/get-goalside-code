@@ -1,7 +1,7 @@
 <!-- needs: pose-sample -->
 # get-goalside-code
 
-`goalside` is a Python toolkit for loading and analysing football providers' open data. Loaded data is stored as Parquet tables with named, versioned schemas, so an analysis can state the `goalside` version and schemas it used and be reproduced from the same open data. It covers SkillCorner's open data and StatsBomb's.
+`goalside` is a Python toolkit for loading and analysing football providers' open data. Loaded data is stored as Parquet tables with named, versioned schemas, so an analysis can state the `goalside` version and schemas it used and be reproduced from the same open data. It covers SkillCorner's open data, StatsBomb's and the DFL's.
 
 ## Status
 
@@ -9,6 +9,7 @@ The latest release is `goalside v0.4.0`. The package covers:
 
 - **SkillCorner's open data** for 20 A-League matches (the Dynamic Events data, phases of play, match information, tracking, and body pose for two matches), in eleven table schemas, with functions for frames, coordinates, body orientation and movement, a clean-up for body pose, and plotting.
 - **StatsBomb's open data** (competitions, match information and events), in five table schemas, added in `v0.3.0`.
+- **The DFL's open data** for seven Bundesliga and 2. Bundesliga matches (position data and match information), in five table schemas, not yet released.
 - **A team's block** at one moment from its players' positions, for any provider, with a point's zone, its distance outside the players' convex hull and its position scaled onto a reference block, added in `v0.4.0`.
 
 Every schema is at version 1. Before 1.0, a minor release may change the Python API; a table's columns, types and meanings change only by adding a new schema version, listed in [CHANGELOG.md](CHANGELOG.md).
@@ -141,6 +142,41 @@ StatsBomb updates its published files, so `goalside` downloads from one fixed co
 
 Line-ups, managers and StatsBomb 360 data are not loaded.
 
+## DFL open data
+
+The `goalside.dfl` package converts the IDSSE dataset, the Deutsche Fußball Liga's official position data and match information for seven matches of the 2022/23 Bundesliga and 2. Bundesliga, published on [figshare](https://doi.org/10.6084/m9.figshare.28196177) with the data descriptor Bassek et al. (2025). figshare's download host refuses scripts, so there is no download function: download the 21 files from the figshare page by hand and put them, under their published names, in `dfl/source/` under the data directory, or pass their folder to a converter as `source`. Match IDs are the DFL's, such as `"DFL-MAT-J03WOH"`.
+
+- `goalside.dfl.match_information`: a match's match information XML (about 12 KB), converted into `dfl.matches` (competition, kick-off, result, stadium, weather and each half's gross and net time), `dfl.match_teams`, `dfl.match_players` (the squad, with each player's `PlayingPosition`) and `dfl.match_referees`.
+- `goalside.dfl.positions`: a match's positions XML (349–419 MB), streamed into `dfl.positions`, one row per object per frame at 25 fps for every player on the pitch, the ball, and in the two Bundesliga matches the referee and both assistants. It takes about 30 seconds per match and writes about 30 MB.
+
+Columns keep the DFL's attribute names as published (`N` the frame, `T` its time, `X`, `Y`, `D`, `S`, `A`, `M`, `BallPossession`), and the ball's `Z`, `BallPossession` and `BallStatus` are null on other objects' rows. This converts one match and gives each player's first and last frame in each half, which is when they came on and when they went off, were sent off or the half ended:
+
+```py
+import polars as pl
+
+from goalside.dfl.match_information import convert_match_information, scan_match_players
+from goalside.dfl.positions import convert_positions, scan_positions
+
+match_id = "DFL-MAT-J03WOH"
+convert_match_information(match_id)
+convert_positions(match_id)  # about 30 seconds
+
+in_match = pl.col("match_id") == match_id
+squad = scan_match_players().filter(in_match).select("PersonId", "Shortname", "TeamId")
+time_on_pitch = (
+    scan_positions()
+    .filter(in_match)
+    .group_by("GameSection", "PersonId")
+    .agg(pl.col("N").min().alias("first_N"), pl.col("N").max().alias("last_N"))
+    .join(squad, on="PersonId")
+    .sort("GameSection", "TeamId", "first_N")
+    .collect()
+)
+print(time_on_pitch)
+```
+
+The events files are left for a later version. [docs/dfl-data.md](docs/dfl-data.md) lists properties of the published data that change what an analysis finds, such as players' positions jumping tens of metres in a frame in the five 2. Bundesliga matches.
+
 ## Frames and coordinates
 
 This section and the two after it cover SkillCorner's tables. SkillCorner numbers tracking, Dynamic Events and phases of play frames at 10 fps and body pose frames at 25 fps. The `pose_frame` and `tracking_frame` functions in `goalside.skillcorner.frames` convert between the two, and its `pose_tracking_rows` function keeps the rows of a tracking table at the instants that have a pose frame, every 200 ms. 
@@ -228,6 +264,8 @@ print(scaled(-22.0, 28.0, block, Block(-35.0, -20.0, -5.0, -24.0, 24.0)))  # abo
 SkillCorner's open data belongs to SkillCorner, and SkillCorner must be credited in anything published from it, such as a chart, a paper or a post.
 
 StatsBomb's open data belongs to StatsBomb, and its [user agreement](https://github.com/hudl/open-data/blob/master/LICENSE.pdf) requires published analysis to credit StatsBomb and use its logo, which is in the media pack linked from the `open-data` README. It also bars passing the data on to others, which includes converted tables, and commercial use of the data or analysis derived from it.
+
+The DFL's open data is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) with the DFL's authorisation, which requires anything shared or published from it, converted tables included, to credit the DFL and the dataset and to say what was changed. The dataset's authors ask for its data descriptor to be cited: Bassek et al., "An integrated dataset of spatiotemporal and event data in elite soccer", *Scientific Data* 12, 195 (2025), [doi:10.1038/s41597-025-04505-y](https://doi.org/10.1038/s41597-025-04505-y).
 
 This repository's licence covers its code only.
 

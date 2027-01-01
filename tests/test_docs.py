@@ -10,6 +10,9 @@ data cache. A file's first line says which data it needs:
   of its own, every run;
 - ``<!-- needs: tracking -->``: match 1925299's tracking, with ``--run-large``;
 - ``<!-- needs: pose -->``: match 1925299's full body pose, with ``--run-large``.
+
+Blocks fenced as ``py`` rather than ``python`` are shown but not run, for code
+whose data the tests cannot fetch: the DFL's files are downloaded by hand.
 """
 
 import os
